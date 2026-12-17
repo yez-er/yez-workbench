@@ -39,6 +39,9 @@ def date_value(s):
     if not isinstance(s,str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',s):raise ValueError('日期格式错误：'+str(s))
     return dt.date.fromisoformat(s)
 
+def strike(text):
+    return "".join(ch + "\u0336" if not ch.isspace() else ch for ch in text)
+
 def events(s,now=None,repeat_from=None):
     zone=zone_for(s);now=now or dt.datetime.now(zone).date(); repeat_from=repeat_from or now.year
     out=[]; ids=set(); categories={'work':'正职工作','life':'生活','media':'副业','fitness':'健身','reading':'阅读','finance':'财务'}
@@ -57,7 +60,8 @@ def events(s,now=None,repeat_from=None):
         ids.add(identity)
         remind=int(r.get('remind',s.get('settings',{}).get('remind',1)) or 0)
         if not 0<=remind<=365:raise ValueError('提醒天数超出范围：'+title)
-        out.append(dict(id=identity,title=('✓ 已完成 · ' if done else '')+categories.get(cat,cat)+' · '+title,start=start_iso,end=end_iso,allDay=not bool(start_time),zone=str(zone),remind=None if done else remind,done=bool(done),description='来源：yez的工作台'))
+        label=categories.get(cat,cat)+' · '+title
+        out.append(dict(id=identity,title=('✓ 已完成 · '+strike(label)) if done else label,start=start_iso,end=end_iso,allDay=not bool(start_time),zone=str(zone),remind=None if done else remind,done=bool(done),description='来源：yez的工作台'))
     for t in s['tasks']:
         cat=t.get('category','');title=str(t.get('title','待办'));key='task:'+t['id']
         if cat=='media':
@@ -90,7 +94,7 @@ def fold(line):
     return '\r\n'.join(result+[buf])
 def ics(s):
     stamp=dt.datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ');zone=zone_for(s)
-    lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//yez//Workbench 1.4//ZH-CN','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:yez的工作台','X-WR-TIMEZONE:'+str(zone)]
+    lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//yez//Workbench 1.4.1//ZH-CN','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:yez的工作台','X-WR-TIMEZONE:'+str(zone)]
     for e in events(s):
         lines+=['BEGIN:VEVENT','UID:'+e['id']+'@yez-workbench','DTSTAMP:'+stamp,'SUMMARY:'+escape(e['title']),'DESCRIPTION:'+escape(e['description'])]
         for k,field in [('DTSTART','start'),('DTEND','end')]:

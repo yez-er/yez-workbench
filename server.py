@@ -7,6 +7,7 @@ from pathlib import Path
 from datetime import datetime, date, timedelta
 import ipaddress, socket, sys, os, webbrowser, threading, json, secrets, hmac, base64, subprocess, re
 import calendar_sync as cal
+import finance_lock as finlock
 ROOT=Path(__file__).resolve().parent
 DATA=ROOT/'data'; BACKUPS=ROOT/'backups'; PORT=int(os.environ.get('YEZ_PORT','8765'))
 LAN='--lan' in sys.argv or os.environ.get('YEZ_LAN')=='1'
@@ -163,7 +164,10 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if not self.authorized():return
         p=urlparse(self.path)
-        if p.path=='/api/state':
+        if p.path=='/api/finance-lock/status':
+            try:self.json(finlock.status())
+            except (ValueError,OSError,KeyError):self.json({'error':'财务锁配置不可读取；请在主 Mac 检查配置'},500)
+        elif p.path=='/api/state':
             with LOCK:self.json(snapshot())
         elif p.path=='/api/health':
             with LOCK:
@@ -180,6 +184,15 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():return
         if self.headers.get('Origin')!='http://'+self.headers.get('Host','') or self.headers.get('Content-Type','').split(';')[0]!='application/json':self.send_error(403);return
+        if self.path.startswith('/api/finance-lock/'):
+            try:
+                n=int(self.headers.get('Content-Length','0'))
+                if not 0<n<=4096:raise ValueError('请求格式错误')
+                obj=json.loads(self.rfile.read(n));ip=self.client_address[0];local=ipaddress.ip_address(ip).is_loopback
+                if self.path=='/api/finance-lock/verify':self.json(finlock.verify(obj.get('password'),ip,local));return
+                if self.path=='/api/finance-lock/configure':self.json(finlock.configure(obj.get('password'),obj.get('old',''),obj.get('allowLan'),ip,local));return
+                self.json({'error':'未知操作'},404);return
+            except (ValueError,KeyError,TypeError,OSError) as e:self.json({'error':str(e)},400);return
         if self.path.startswith('/api/calendar/'):
             try:
                 mode=self.path.rsplit('/',1)[-1]
