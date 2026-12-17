@@ -54,7 +54,9 @@ def due_date(t,now):
 def reminder_items(s,now):
     for t in s['tasks']:
         if t.get('done') and not t.get('repeat'):continue
-        if t.get('category')=='media' and t.get('mediaState') in ('idea','paused'):continue
+        if t.get('category')=='media':
+            if t.get('mediaState') in ('idea','paused') or not str(t.get('next') or '').strip():continue
+            t={**t,'title':str(t.get('title','副业'))+' · '+str(t['next']),'id':t.get('actionId') or t['id']}
         try:d=due_date(t,now)
         except (ValueError,TypeError):continue
         if d:yield 'task',t,d
