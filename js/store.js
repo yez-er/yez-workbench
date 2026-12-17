@@ -1,5 +1,5 @@
 export const KEY='yez.workbench.v1';
-export const cats={work:'正职工作',life:'生活',reading:'阅读',fitness:'健身',media:'自媒体',finance:'财务'};
+export const cats={work:'正职工作',life:'生活',reading:'阅读',fitness:'健身',media:'副业',finance:'财务'};
 export const annual=['work','reading','fitness','media'];
 export const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 export const dateKey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -15,7 +15,7 @@ export function validate(o){if(!o||o.version!==1)throw Error('不支持的数据
 export function load(){try{const raw=localStorage.getItem(KEY);return raw?validate(JSON.parse(raw)):fresh()}catch(e){console.error(e);return fresh()}}
 export function save(s){localStorage.setItem(KEY,JSON.stringify(s))}
 export function occurrence(t,now=today()){if(!t.repeat||!t.date)return t.date||'';let y=Number(now.slice(0,4)),m=Number(t.date.slice(5,7)),d=Number(t.date.slice(8,10));const at=y=>dateKey(new Date(y,m-1,Math.min(d,new Date(y,m,0).getDate()),12));y=Math.max(y,Number(t.date.slice(0,4)));let key=at(y);if(key<now||t.lastDone===key)key=at(y+1);return key}
-export function unified(s){let a=s.tasks.map(t=>({...t,kind:'task',due:occurrence(t),done:t.repeat?false:!!t.done}));for(const b of s.books){a.push({id:b.id,kind:'book',category:'reading',title:'读完《'+b.title+'》',date:b.deadline,due:b.deadline,done:b.status==='已读完',year:b.year,remind:b.remind,priority:'普通',notes:b.note||''})}return a}
+export function unified(s,includeInactive=false){let a=s.tasks.filter(t=>includeInactive||t.category!=='media'||!t.mediaState||t.mediaState==='active'||t.done).map(t=>({...t,kind:'task',due:occurrence(t),done:t.repeat?false:!!t.done}));for(const b of s.books){a.push({id:b.id,kind:'book',category:'reading',title:'读完《'+b.title+'》',date:b.deadline,due:b.deadline,done:b.status==='已读完',year:b.year,remind:b.remind,priority:'普通',notes:b.note||''})}return a}
 export function status(t){if(t.done)return ['已完成','green'];if(!t.due)return ['无期限',''];const d=days(today(),t.due);return d<0?['逾期 '+(-d)+' 天','red']:d===0?['今天','amber']:d<=Number(t.remind??1)?['剩 '+d+' 天','amber']:['剩 '+d+' 天','']}
 export const sortTasks=(a)=>[...a].sort((a,b)=>Number(a.done)-Number(b.done)||(a.due||'9999').localeCompare(b.due||'9999')||(a.priority==='重要'?-1:1)-(b.priority==='重要'?-1:1));
 export function readPlan(b,logs){const pages=logs.filter(l=>l.bookId===b.id).reduce((a,l)=>a+Number(l.pages||0),Number(b.initial||0));const left=Math.max(0,Number(b.pages||0)-pages);const weeks=Math.max(1,Math.ceil((days(today(),b.deadline||addDays(today(),42))+1)/7));const per=Math.max(1,Number(b.perWeek||3));return {pages,left,weeks,per,perSession:Math.ceil(left/(weeks*per)),progress:b.pages?Math.min(100,Math.round(pages/b.pages*100)):0}}
