@@ -1,4 +1,4 @@
-import{fresh,validate,KEY,save}from './store.js?v=1.4.2';
+import{fresh,validate,KEY,save}from './store.js?v=3.0.1';
 const BASE=KEY+'.syncbase', RECOVERY=KEY+'.migration-recovery';
 const arrays=['tasks','books','readingLogs','finance','fitnessLogs','mediaSessions'];
 const clone=x=>JSON.parse(JSON.stringify(x));

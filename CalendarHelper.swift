@@ -108,8 +108,8 @@ func main() throws {
 // A single GUI-session process serves requests without inheriting Terminal's TCC context.
 try FileManager.default.createDirectory(at: requests, withIntermediateDirectories:true, attributes:[.posixPermissions:0o700])
 let lockPath=requests.appendingPathComponent("agent-v2.lock").path
-let lockFD=Darwin.open(lockPath,O_CREAT|O_RDWR,mode_t(0o600))
-guard lockFD >= 0, Darwin.flock(lockFD,LOCK_EX|LOCK_NB)==0 else {exit(0)}
+let lockFD=Darwin.open(lockPath,O_CREAT|O_RDWR|O_EXLOCK|O_NONBLOCK,mode_t(0o600))
+guard lockFD >= 0 else {exit(0)}
 let app=NSApplication.shared
 app.setActivationPolicy(.accessory)
 var busy=false
