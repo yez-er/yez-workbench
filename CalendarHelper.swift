@@ -1,0 +1,82 @@
+import Foundation
+import EventKit
+import AppKit
+
+struct Spec: Decodable { let id: String; let title: String; let start: String; let end: String; let allDay: Bool; let zone: String; let remind: Int?; let done: Bool; let description: String }
+struct Manifest: Codable { let identifier: String; let year: Int }
+struct Payload: Decodable { let mode: String; let calendarId: String?; let owner: String?; let events: [Spec]?; let manifest: [String:Manifest]?; let years: [Int]? }
+struct Failure: Error, LocalizedError { let message: String; var errorDescription: String? { message }; init(_ s:String){message=s} }
+func output(_ object: [String:Any]) throws { let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]); FileHandle.standardOutput.write(data) }
+let store = EKEventStore()
+func permission(_ ask: Bool) throws {
+    func allowed() -> Bool {
+        let a = EKEventStore.authorizationStatus(for: .event)
+        if #available(macOS 14.0, *) { return a == .fullAccess }
+        return a == .authorized
+    }
+    if allowed() { return }
+    guard ask else { throw Failure("未获得完整日历访问权限，请重新运行 calendar_setup.py 并检查系统隐私设置") }
+    var finished = false; var granted = false; var problem: Error?
+    let handler: (Bool, Error?) -> Void = { ok, error in DispatchQueue.main.async { granted = ok; problem = error; finished = true } }
+    if #available(macOS 14.0, *) { store.requestFullAccessToEvents(completion: handler) } else { store.requestAccess(to: .event, completion: handler) }
+    let until = Date().addingTimeInterval(105)
+    while !finished && Date() < until { _ = RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.1)) }
+    if !granted { throw Failure(problem?.localizedDescription ?? "未获得完整日历访问授权") }
+}
+func parse(_ value:String, _ all:Bool) throws -> Date {
+    if all { let f=DateFormatter(); f.locale=Locale(identifier:"en_US_POSIX"); f.calendar=Calendar(identifier:.gregorian); f.timeZone=TimeZone.current; f.dateFormat="yyyy-MM-dd"; if let d=f.date(from:value){return d} }
+    else { let f=ISO8601DateFormatter(); if let d=f.date(from:value){return d} }
+    throw Failure("无效日程日期：\(value)")
+}
+func main() throws {
+    let p=try JSONDecoder().decode(Payload.self, from:FileHandle.standardInput.readDataToEndOfFile())
+    if p.mode == "list" { _ = NSApplication.shared }
+    try permission(p.mode == "list")
+    if p.mode == "list" {
+        try output(["calendars":store.calendars(for:.event).filter{$0.allowsContentModifications}.map{["id":$0.calendarIdentifier,"title":$0.title,"source":$0.source.title,"type":String($0.source.sourceType.rawValue)]}]);return
+    }
+    guard ["preview","apply"].contains(p.mode), let cid=p.calendarId, let owner=p.owner, !owner.isEmpty, let specs=p.events, let cal=store.calendar(withIdentifier:cid),cal.title=="yez的工作台",cal.allowsContentModifications else {throw Failure("绑定的专属日历不存在、已改名或不可写；停止同步")}
+    let ownerPrefix="yez-workbench://\(owner)/"
+    func identity(_ e:EKEvent)->String? { guard e.calendar.calendarIdentifier==cid, let u=e.url?.absoluteString, u.hasPrefix(ownerPrefix) else{return nil}; let id=String(u.dropFirst(ownerPrefix.count)); return id.range(of:"^[a-f0-9]{64}$",options:.regularExpression) != nil ? id:nil }
+    var greg=Calendar(identifier:.gregorian);greg.timeZone=TimeZone.current
+    var years=Set(p.years ?? []); var dates:[String:(Date,Date)]=[:];var want:[String:Spec]=[:]
+    for s in specs { guard want[s.id]==nil, s.id.range(of:"^[a-f0-9]{64}$",options:.regularExpression) != nil else{throw Failure("重复或非法身份编号")};let a=try parse(s.start,s.allDay),b=try parse(s.end,s.allDay);guard b>a else{throw Failure("无效时段")};want[s.id]=s;dates[s.id]=(a,b);years.insert(greg.component(.year,from:a));years.insert(greg.component(.year,from:b)) }
+    for x in (p.manifest ?? [:]).values {years.insert(x.year)}
+    guard years.count<=120, years.allSatisfy({1900...2201 ~= $0}) else {throw Failure("扫描年份超出安全范围")}
+    var found:[String:[EKEvent]]=[:];var seen=Set<String>()
+    func collect(_ e:EKEvent){guard let id=identity(e),let eid=e.eventIdentifier,!seen.contains(eid) else{return};seen.insert(eid);found[id,default:[]].append(e)}
+    for y in years { guard let a=greg.date(from:DateComponents(year:y,month:1,day:1)),let b=greg.date(from:DateComponents(year:y+1,month:1,day:1)) else{continue};let pred=store.predicateForEvents(withStart:a,end:b,calendars:[cal]);for e in store.events(matching:pred){collect(e)} }
+    for (id,m) in (p.manifest ?? [:]) {if let e=store.event(withIdentifier:m.identifier){guard identity(e)==id else{throw Failure("已有同步事件的身份标记或所属日历被修改，请在 Apple 日历核对后再同步；不会自动创建重复事件")};collect(e)}}
+    // Never modify recurring series created manually; our annual events are individual occurrences.
+    for list in found.values {if list.contains(where:{$0.hasRecurrenceRules}){throw Failure("发现带工作台标记的循环系列，请手动检查后重试")}}
+    var changes:[String:[String]]=["add":[],"update":[],"remove":[],"same":[]];var result:[String:Manifest]=[:];var kept:[String:EKEvent]=[:]
+    func matches(_ e:EKEvent,_ s:Spec,_ a:Date,_ b:Date)->Bool {
+        let offsets=(e.alarms ?? []).map{$0.relativeOffset};let expected=s.remind.map{[-Double($0)*86400]} ?? []
+        return e.title==s.title && e.isAllDay==s.allDay && abs(e.startDate.timeIntervalSince(a))<1 && abs(e.endDate.timeIntervalSince(b))<1 && (e.notes ?? "")==s.description && offsets==expected && (s.allDay || e.timeZone?.identifier==s.zone)
+    }
+    func describe(_ s:Spec)->String {
+        if s.allDay { return "\(s.title) · \(s.start) 全天" }
+        let f=DateFormatter();f.locale=Locale(identifier:"zh_CN");f.timeZone=TimeZone(identifier:s.zone);f.dateFormat="yyyy-MM-dd HH:mm"
+        if let (a,b)=dates[s.id] {return "\(s.title) · \(f.string(from:a)) → \(f.string(from:b)) [\(s.zone)]"}
+        return s.title
+    }
+    func describeExisting(_ e:EKEvent)->String {
+        let f=DateFormatter();f.locale=Locale(identifier:"zh_CN");f.timeZone=e.timeZone ?? TimeZone.current;f.dateFormat=e.isAllDay ? "yyyy-MM-dd":"yyyy-MM-dd HH:mm"
+        return (e.title ?? "")+" · "+f.string(from:e.startDate)+(e.isAllDay ? " 全天":" → "+f.string(from:e.endDate))
+    }
+    // Build complete plan before staging modifications. Keep a deterministic matching event.
+    var saves:[(EKEvent,Spec,Date,Date)]=[];var removals:[EKEvent]=[]
+    for id in want.keys.sorted() { let s=want[id]!;let (a,b)=dates[id]!;let existing=found[id] ?? [];let e=existing.first(where:{matches($0,s,a,b)}) ?? existing.sorted{($0.eventIdentifier ?? "")<($1.eventIdentifier ?? "")}.first
+        if let e=e {if matches(e,s,a,b){changes["same"]!.append(describe(s))}else{changes["update"]!.append(describeExisting(e)+" ⇒ "+describe(s));saves.append((e,s,a,b))};kept[id]=e;for extra in existing where extra.eventIdentifier != e.eventIdentifier {changes["remove"]!.append("重复："+describeExisting(extra));removals.append(extra)}}
+        else {let new=EKEvent(eventStore:store);kept[id]=new;changes["add"]!.append(describe(s));saves.append((new,s,a,b))}
+    }
+    for (id,list) in found where want[id]==nil {for e in list {changes["remove"]!.append(describeExisting(e));removals.append(e)}}
+    if p.mode=="apply" {
+        for (e,s,a,b) in saves {e.calendar=cal;e.title=s.title;e.isAllDay=s.allDay;e.timeZone=s.allDay ? nil:TimeZone(identifier:s.zone);e.startDate=a;e.endDate=b;e.notes=s.description;e.url=URL(string:ownerPrefix+s.id);e.alarms=s.remind.map{[EKAlarm(relativeOffset:-Double($0)*86400)]} ?? [];try store.save(e,span:.thisEvent,commit:false)}
+        for e in removals {guard identity(e) != nil else{throw Failure("所有权校验失败，停止")};try store.remove(e,span:.thisEvent,commit:false)}
+        try store.commit()
+        for (id,e) in kept {guard let eid=e.eventIdentifier else{throw Failure("同步后未取得事件编号，请重试")};result[id]=Manifest(identifier:eid,year:greg.component(.year,from:e.startDate))}
+    }
+    let manifest=try JSONSerialization.jsonObject(with:JSONEncoder().encode(result));try output(["changes":changes,"manifest":manifest,"years":years.sorted()])
+}
+do {try main()} catch {try? output(["error":error.localizedDescription]);exit(1)}

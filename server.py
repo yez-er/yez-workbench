@@ -6,6 +6,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 from pathlib import Path
 from datetime import datetime, date, timedelta
 import ipaddress, socket, sys, os, webbrowser, threading, json, secrets, hmac, base64, subprocess, re
+import calendar_sync as cal
 ROOT=Path(__file__).resolve().parent
 DATA=ROOT/'data'; BACKUPS=ROOT/'backups'; PORT=int(os.environ.get('YEZ_PORT','8765'))
 LAN='--lan' in sys.argv or os.environ.get('YEZ_LAN')=='1'
@@ -55,8 +56,12 @@ def reminder_items(s,now):
     for t in s['tasks']:
         if t.get('done') and not t.get('repeat'):continue
         if t.get('category')=='media':
-            if t.get('mediaState') in ('idea','paused') or not str(t.get('next') or '').strip():continue
-            t={**t,'title':str(t.get('title','副业'))+' · '+str(t['next']),'id':t.get('actionId') or t['id']}
+            if t.get('mediaState') in ('idea','paused','done'):continue
+            for h in cal.pending(t):
+                try:d=date.fromisoformat(h.get('due') or '')
+                except (ValueError,TypeError):continue
+                yield 'task',{**t,'id':h['id'],'title':str(t.get('title','副业'))+' · '+str(h.get('text','行动')),'remind':h.get('remind',1),'time':h.get('time'),'endTime':h.get('endTime')},d
+            continue
         try:d=due_date(t,now)
         except (ValueError,TypeError):continue
         if d:yield 'task',t,d
@@ -84,7 +89,7 @@ def reminders():
             except (ValueError,TypeError):advance=1
             if delta>advance:continue
             key=f'{kind}:{t["id"]}:{d}:{"advance" if delta>0 else "due"}'
-            if key not in seen and notify('yez的工作台',str(t.get('title','待办'))+(' · 还剩 '+str(delta)+' 天' if delta>0 else ' · 今天到期' if delta==0 else ' · 已逾期')+(' '+str(t.get('time')) if t.get('time') else '')):
+            if key not in seen and notify('yez的工作台',str(t.get('title','待办'))+(' · 还剩 '+str(delta)+' 天' if delta>0 else ' · 今天到期' if delta==0 else ' · 已逾期')+(' '+str(t.get('time'))+('–'+str(t['endTime']) if t.get('endTime') else '') if t.get('time') else '')):
                 seen[key]=now.isoformat();changed=True
         if changed:atomic(NOTIFIED,seen)
 def worker():
@@ -95,6 +100,15 @@ def worker():
             reminders()
         except Exception as e:print('后台检查失败:',e,flush=True)
         threading.Event().wait(60)
+def calendar_worker():
+    while True:
+        try:
+            with cal.LOCK:
+                if cal.auto_due():
+                    with LOCK: st=snapshot()
+                    cal.sync(st['state'],'apply',st['revision'])
+        except Exception as e:print('日历自动同步失败:',e,flush=True)
+        threading.Event().wait(30)
 def check_url(url):
     p=urlparse(url)
     if p.scheme not in ('http','https') or not p.hostname or p.username or p.password or p.port not in (None,80,443):raise ValueError('Public HTTP(S) only')
@@ -166,6 +180,22 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():return
         if self.headers.get('Origin')!='http://'+self.headers.get('Host','') or self.headers.get('Content-Type','').split(';')[0]!='application/json':self.send_error(403);return
+        if self.path.startswith('/api/calendar/'):
+            try:
+                mode=self.path.rsplit('/',1)[-1]
+                n=int(self.headers.get('Content-Length','0'))
+                if not 0<n<=LIMIT:raise ValueError('请求过大或为空')
+                obj=json.loads(self.rfile.read(n))
+                if mode=='ics':
+                    payload=cal.ics(valid(obj['state'])).encode('utf-8');self.send_response(200);self.send_header('Content-Type','text/calendar; charset=utf-8');self.send_header('Content-Length',str(len(payload)));self.end_headers();self.wfile.write(payload);return
+                if not ipaddress.ip_address(self.client_address[0]).is_loopback:self.json({'error':'请在主 Mac 本机操作日历同步；远程设备可导出 ICS'},403);return
+                if mode=='status':self.json(cal.status());return
+                if mode not in ('preview','apply'):self.json({'error':'未知操作'},404);return
+                with cal.LOCK:
+                    with LOCK:st=snapshot()
+                    if mode=='apply' and obj.get('state')!=st['state']:self.json({'error':'本机修改尚未全部同步到主数据，请关闭弹窗、等待同步完成后重试'},409);return
+                    self.json(cal.sync(st['state'],mode,st['revision'],allow_empty=(mode=='apply')));return
+            except (ValueError,KeyError,TypeError,RuntimeError,OSError,subprocess.SubprocessError) as e:self.json({'error':str(e)},400);return
         if self.path=='/api/notify-test':self.json({'ok':notify('yez的工作台','后台通知测试')});return
         if self.path!='/api/state':self.send_error(404);return
         try:
@@ -187,6 +217,7 @@ if __name__=='__main__':
     url=f'http://127.0.0.1:{PORT}/'; print('yez的工作台：'+url,flush=True)
     if LAN:print('局域网地址：'+', '.join(f'http://{i}:{PORT}/' for i in lan_ips())+'\n账号：yez  密码：'+PASSWORD+'\n仅限可信且获授权的局域网，HTTP 未加密。',flush=True)
     threading.Thread(target=worker,daemon=True).start()
+    threading.Thread(target=calendar_worker,daemon=True).start()
     if '--no-browser' not in sys.argv:threading.Timer(.5,lambda:webbrowser.open(url)).start()
     try:httpd.serve_forever()
     except KeyboardInterrupt:pass
