@@ -4,7 +4,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 ROOT=Path(__file__).resolve().parent
 DATA=ROOT/'data'; CFG=DATA/'calendar-config.json'; LOG=DATA/'calendar-sync.json'
-APP=ROOT/'calendar-agent.app'
+APP=ROOT/'calendar-agent-v2.app'
 HELPER=APP/'Contents/MacOS/CalendarHelper'
 REQUESTS=DATA/'calendar-requests'
 LOCK=threading.RLock(); UTC=dt.timezone.utc
@@ -43,7 +43,7 @@ def date_value(s):
 
 def events(s,now=None,repeat_from=None):
     zone=zone_for(s);now=now or dt.datetime.now(zone).date(); repeat_from=repeat_from or now.year
-    out=[]; ids=set(); categories={'work':'正职工作','life':'生活','media':'副业','fitness':'健身','reading':'阅读','finance':'财务'}
+    out=[]; ids=set()
     def add(key,title,cat,r,day,done=False):
         if not day:return
         day=date_value(day);start_time=r.get('time') or '';end_time=r.get('endTime') or '';end_day=r.get('endDate') or ''
@@ -64,9 +64,13 @@ def events(s,now=None,repeat_from=None):
     for t in s['tasks']:
         cat=t.get('category','');title=str(t.get('title','待办'));key='task:'+t['id']
         if cat=='media':
-            for h in t.get('actionHistory') or []:add('action:'+t['id']+':'+h['id'],str(h.get('text','行动')),cat,h,h.get('due'),True)
+            def action_title(h):
+                name=str(h.get('text') or '行动').strip()
+                project=str(t.get('title') or '').strip()
+                return project+' · '+name if project else name
+            for h in t.get('actionHistory') or []:add('action:'+t['id']+':'+h['id'],action_title(h),cat,h,h.get('due'),True)
             if not t.get('done') and t.get('mediaState') not in ('idea','paused','done'):
-                for h in pending(t):add('action:'+t['id']+':'+h['id'],str(h.get('text','行动')),cat,h,h.get('due'),bool(t.get('done')))
+                for h in pending(t):add('action:'+t['id']+':'+h['id'],action_title(h),cat,h,h.get('due'),bool(t.get('done')))
         elif t.get('repeat') and t.get('date'):
             day=date_value(t['date']);done=set(t.get('completedDates') or [])|({t['lastDone']} if t.get('lastDone') else set())
             occurrences={d[:4]:d for d in sorted(done)}
@@ -93,7 +97,7 @@ def fold(line):
     return '\r\n'.join(result+[buf])
 def ics(s):
     stamp=dt.datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ');zone=zone_for(s)
-    lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//yez//Workbench 1.4.3//ZH-CN','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:yez的工作台','X-WR-TIMEZONE:'+str(zone)]
+    lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//yez//Workbench 2.0//ZH-CN','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:yez的工作台','X-WR-TIMEZONE:'+str(zone)]
     for e in events(s):
         lines+=['BEGIN:VEVENT','UID:'+e['id']+'@yez-workbench','DTSTAMP:'+stamp,'SUMMARY:'+escape(e['title']),'DESCRIPTION:'+escape(e['description'])]
         for k,field in [('DTSTART','start'),('DTEND','end')]:
@@ -103,46 +107,54 @@ def ics(s):
     return '\r\n'.join(fold(x) for x in lines+['END:VCALENDAR'])+'\r\n'
 
 def helper(payload):
-    """Launch independently through LaunchServices, not as Terminal/Python's child binary.
-    Serialize across setup and server, and fail closed if an earlier launch timed out.
+    """Send a private on-disk request to an independently running GUI-session app.
+    A resident app claims each request once. A timed-out/uncertain write is never replayed.
     """
-    if sys.platform!='darwin' or not HELPER.is_file():raise RuntimeError('请在主 Mac 运行 calendar_setup.py，安装并授权新版独立日历助手')
+    if sys.platform!='darwin' or not HELPER.is_file():raise RuntimeError('请在主 Mac 运行 calendar_setup.py 安装并授权 V2.0 日历助手')
     REQUESTS.mkdir(mode=0o700,parents=True,exist_ok=True);os.chmod(REQUESTS,0o700)
     with (REQUESTS/'lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         for old in REQUESTS.glob('req-*'):
             if not old.is_dir():continue
             if (old/'response.json').is_file():shutil.rmtree(old)
-            else:raise RuntimeError('上次日历助手未确认退出。请确认助手已退出且没有正在写入日历，再按 README 清理未完成请求；不会自动重复写入。')
+            else:raise RuntimeError('上次日历助手未确认完成；为防止重复写入，暂停新请求。请按 README 核对日历并归档未完成请求。')
         folder=Path(tempfile.mkdtemp(prefix='req-',dir=REQUESTS))
         request=folder/'request.json';response=folder/'response.json'
-        write(request,payload)
+        write(request,{**payload,'protocol':2})
         try:
-            cmd=['/usr/bin/open','-n','-W']
+            # No -n, -W, or direct executable: reuse the authorized GUI app in this login session.
+            cmd=['/usr/bin/open']
             if payload.get('mode')!='list':cmd.append('-g')
-            cmd+=['-a',str(APP),'--args','--request',str(request)]
+            cmd+=['-a',str(APP)]
             try:
-                proc=subprocess.run(cmd,text=True,capture_output=True,timeout=150)
+                proc=subprocess.run(cmd,text=True,capture_output=True,timeout=15)
             except subprocess.TimeoutExpired as exc:
                 (folder/'cancel').touch(mode=0o600)
-                raise RuntimeError('日历助手超时；已请求取消，暂不重试写入。请检查系统授权弹窗和 README。') from exc
+                raise RuntimeError('无法启动日历助手（超时）；请在 Finder 双击 calendar-agent-v2.app 并按 README 检查。') from exc
+            if proc.returncode:
+                (folder/'cancel').touch(mode=0o600)
+                raise RuntimeError('无法打开独立日历助手：'+proc.stderr[-500:])
+            deadline=time.monotonic()+150
+            while not response.is_file() and time.monotonic()<deadline:time.sleep(.25)
             if not response.is_file():
-                # open -W returned but helper did not confirm completion; preserve request for diagnosis.
-                raise RuntimeError('独立日历助手未返回结果：'+proc.stderr[-500:]+'。请按 README 检查。')
+                (folder/'cancel').touch(mode=0o600)
+                raise RuntimeError('日历助手未响应（超时）；已请求取消，暂不重试写入。检查授权弹窗和 README。')
             r=read(response,{})
-            if proc.returncode or r.get('error'):raise RuntimeError(r.get('error') or proc.stderr[-500:] or '日历助手失败')
+            if r.get('protocol')!=2:raise RuntimeError('日历助手协议版本不符，请运行 V2.0 配置脚本。')
+            if r.get('error'):raise RuntimeError(r['error'])
             return r
         finally:
             if response.is_file():shutil.rmtree(folder)
 
+
 def status():
     cfg=read(CFG,{}); log=read(LOG,{})
-    return {'enabled':bool(cfg.get('enabled') and cfg.get('agentReady') and not cfg.get('autoPending') and log.get('lastSuccess')),'configured':bool(cfg.get('calendarId') and cfg.get('agentReady')),'lastSuccess':log.get('lastSuccess'),'lastAttempt':log.get('lastAttempt'),'error':log.get('error'),'history':log.get('history',[]),'message':'已绑定独立日历；首次手动同步成功后启用自动同步' if cfg.get('calendarId') and cfg.get('agentReady') else '请在主 Mac 运行 calendar_setup.py 授权独立日历助手；原绑定保留。'}
+    return {'enabled':bool(cfg.get('enabled') and (cfg.get('agentReady') and cfg.get('agentProtocol')==2) and not cfg.get('autoPending') and log.get('lastSuccess')),'configured':bool(cfg.get('calendarId') and (cfg.get('agentReady') and cfg.get('agentProtocol')==2)),'lastSuccess':log.get('lastSuccess'),'lastAttempt':log.get('lastAttempt'),'error':log.get('error'),'history':log.get('history',[]),'message':'已绑定 V2.0 独立日历助手；首次手动同步成功后启用自动同步' if cfg.get('calendarId') and (cfg.get('agentReady') and cfg.get('agentProtocol')==2) else '请在主 Mac 运行 calendar_setup.py 授权 V2.0 日历助手；原绑定保留。'}
 
 def sync(state,mode,revision=None,allow_empty=False):
     with LOCK:
         cfg=read(CFG,{});log=read(LOG,{})
-        if not cfg.get('calendarId') or not cfg.get('owner') or not cfg.get('agentReady'):raise RuntimeError('未绑定独立日历，请先运行 calendar_setup.py')
+        if not cfg.get('calendarId') or not cfg.get('owner') or not (cfg.get('agentReady') and cfg.get('agentProtocol')==2):raise RuntimeError('未绑定独立日历，请先运行 calendar_setup.py')
         if state is None:raise RuntimeError('主数据未初始化；不执行任何日历修改')
         now=dt.datetime.now().astimezone().isoformat()
         if mode=='apply':log['lastAttempt']=now;write(LOG,log)
@@ -161,6 +173,6 @@ def sync(state,mode,revision=None,allow_empty=False):
 
 def auto_due():
     cfg=read(CFG,{});log=read(LOG,{})
-    if not(cfg.get('enabled') and cfg.get('agentReady') and not cfg.get('autoPending') and log.get('lastSuccess')):return False
+    if not(cfg.get('enabled') and (cfg.get('agentReady') and cfg.get('agentProtocol')==2) and not cfg.get('autoPending') and log.get('lastSuccess')):return False
     last=log.get('lastAttempt') or log['lastSuccess']
     return (dt.datetime.now(UTC)-dt.datetime.fromisoformat(last)).total_seconds()>=1800

@@ -1,13 +1,15 @@
 import Foundation
 import EventKit
 import AppKit
+import Darwin
 
 struct Spec: Decodable { let id: String; let title: String; let start: String; let end: String; let allDay: Bool; let zone: String; let remind: Int?; let done: Bool; let description: String }
 struct Manifest: Codable { let identifier: String; let year: Int }
 struct Payload: Decodable { let mode: String; let calendarId: String?; let owner: String?; let events: [Spec]?; let manifest: [String:Manifest]?; let years: [Int]? }
 struct Failure: Error, LocalizedError { let message: String; var errorDescription: String? { message }; init(_ s:String){message=s} }
-let args = CommandLine.arguments
-let requestURL: URL? = { guard let i=args.firstIndex(of:"--request"), i+1<args.count else{return nil}; return URL(fileURLWithPath:args[i+1]).standardizedFileURL }()
+let root = Bundle.main.bundleURL.deletingLastPathComponent().standardizedFileURL
+let requests = root.appendingPathComponent("data/calendar-requests", isDirectory: true)
+var requestURL: URL? = nil
 func validRequest() throws -> URL {
     let bundle=Bundle.main.bundleURL.deletingLastPathComponent().standardizedFileURL
     guard let u=requestURL, u.lastPathComponent=="request.json", u.deletingLastPathComponent().lastPathComponent.hasPrefix("req-"), u.deletingLastPathComponent().deletingLastPathComponent().path==bundle.appendingPathComponent("data/calendar-requests").path else {throw Failure("无效本地请求路径")}
@@ -18,12 +20,12 @@ func checkRequest() throws {
     if FileManager.default.fileExists(atPath:u.deletingLastPathComponent().appendingPathComponent("cancel").path){throw Failure("请求已取消")}
 }
 func output(_ object: [String:Any]) throws {
-    let data=try JSONSerialization.data(withJSONObject:object,options:[.sortedKeys])
+    var result=object; result["protocol"]=2
+    let data=try JSONSerialization.data(withJSONObject:result,options:[.sortedKeys])
     let u=try validRequest()
     try data.write(to:u.deletingLastPathComponent().appendingPathComponent("response.json"),options:.atomic)
 }
-let store = EKEventStore()
-func permission(_ ask: Bool) throws {
+func permission(_ store: EKEventStore, _ ask: Bool) throws {
     func allowed() -> Bool {
         let a = EKEventStore.authorizationStatus(for: .event)
         if #available(macOS 14.0, *) { return a == .fullAccess }
@@ -46,10 +48,14 @@ func parse(_ value:String, _ all:Bool) throws -> Date {
 func main() throws {
     try checkRequest()
     guard let u=requestURL else{throw Failure("缺少本地请求")}
-    let p=try JSONDecoder().decode(Payload.self,from:Data(contentsOf:u))
+    let data=try Data(contentsOf:u)
+    guard let envelope=try JSONSerialization.jsonObject(with:data) as? [String:Any], envelope["protocol"] as? Int == 2 else {throw Failure("日历请求协议不符")}
+    let p=try JSONDecoder().decode(Payload.self,from:data)
+    let store=EKEventStore()
     _ = NSApplication.shared
     if p.mode == "list" { NSApp.activate(ignoringOtherApps:true) }
-    try permission(p.mode == "list")
+    try permission(store, p.mode == "list")
+    try checkRequest()
     if p.mode == "list" {
         try output(["calendars":store.calendars(for:.event).filter{$0.allowsContentModifications}.map{["id":$0.calendarIdentifier,"title":$0.title,"source":$0.source.title,"type":String($0.source.sourceType.rawValue)]}]);return
     }
@@ -98,4 +104,34 @@ func main() throws {
     }
     let manifest=try JSONSerialization.jsonObject(with:JSONEncoder().encode(result));try output(["changes":changes,"manifest":manifest,"years":years.sorted()])
 }
-do {try main()} catch {try? output(["error":error.localizedDescription]);exit(1)}
+// This is a real accessory application, launched by Launch Services (or Finder).
+// A single GUI-session process serves requests without inheriting Terminal's TCC context.
+try FileManager.default.createDirectory(at: requests, withIntermediateDirectories:true, attributes:[.posixPermissions:0o700])
+let lockPath=requests.appendingPathComponent("agent-v2.lock").path
+let lockFD=Darwin.open(lockPath,O_CREAT|O_RDWR,mode_t(0o600))
+guard lockFD >= 0, Darwin.flock(lockFD,LOCK_EX|LOCK_NB)==0 else {exit(0)}
+let app=NSApplication.shared
+app.setActivationPolicy(.accessory)
+var busy=false
+func poll() {
+    if busy {return}
+    busy=true;defer{busy=false}
+    let fm=FileManager.default
+    guard let dirs=try? fm.contentsOfDirectory(at:requests,includingPropertiesForKeys:[.isDirectoryKey,.isSymbolicLinkKey]) else{return}
+    for dir in dirs.sorted(by:{$0.path<$1.path}) {
+        guard dir.lastPathComponent.hasPrefix("req-"), let values=try? dir.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey]), values.isDirectory==true, values.isSymbolicLink != true else{continue}
+        let request=dir.appendingPathComponent("request.json"), response=dir.appendingPathComponent("response.json"), claim=dir.appendingPathComponent("claimed-v2")
+        guard fm.fileExists(atPath:request.path), !fm.fileExists(atPath:response.path), !fm.fileExists(atPath:claim.path) else{continue}
+        // Ignore requests from pre-V2.0 (including after a source rollback).
+        guard let bytes=try? Data(contentsOf:request), let envelope=(try? JSONSerialization.jsonObject(with:bytes)) as? [String:Any], envelope["protocol"] as? Int == 2 else{continue}
+        // Claim before permission or EventKit writes. Never replay an interrupted claim.
+        guard fm.createFile(atPath:claim.path,contents:Data(),attributes:[.posixPermissions:0o600]) else{continue}
+        requestURL=request
+        do {try main()} catch {try? output(["error":error.localizedDescription])}
+        requestURL=nil
+    }
+}
+let timer=Timer(timeInterval:0.5,repeats:true){_ in poll()}
+RunLoop.main.add(timer,forMode:.common)
+app.run()
+
