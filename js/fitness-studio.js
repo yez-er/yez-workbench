@@ -157,14 +157,14 @@ export function renderProtein(draft,notes){
  const target=train?cfg.trainTarget:cfg.restTarget;
  const calories=train?cfg.trainKcal:cfg.restKcal;
  const food=Math.max(0,Number(draft.food)||0);
- const max=Math.max(100,target,Math.ceil(food));
+ const max=target;
  const history=proteinDays(notes);
  return `<section class="card protein-card" id="protein-card">
  <div class="cardhead"><h2>蛋白粉计算器</h2>${btn('protein-config','参数设置','','small')}</div>
  <div class="filters protein-modes">${[['train','训练日'],['rest','非训练日']].map(([v,n])=>btn('protein-mode',n,v,draft.dayType===v?'active':'','aria-pressed="'+(draft.dayType===v)+'"')).join('')}
  <small>${calories==null?'':fmt(calories,0)+' kcal'}</small></div>
  <label class="food-label">饮食蛋白质 <span><input id="protein-food" type="number" min="0" max="1000" step="0.1" value="${esc(draft.food)}"> / ${target} g</span></label>
- <input aria-label="拖动调整食物蛋白质克数" type="range" id="protein-slider" min="0" max="${max}" step="0.1" value="${food}" style="--fill:${food/max*100}%">
+ <input aria-label="拖动调整食物蛋白质克数" type="range" id="protein-slider" min="0" max="${max}" step="0.1" value="${Math.min(food,max)}" style="--fill:${Math.min(100,food/max*100)}%">
  <div id="protein-result" aria-live="polite">${renderProteinResult(draft)}</div>
  <label class="food-label">已喝蛋白粉（g）<input id="protein-actual" type="number" value="${esc(draft.actual)}" min="0" max="1000" step="0.1"></label>
  ${!cfg.verified?'<p class="hint">用量按示例参数估算，请在参数设置核对营养标签。</p>':''}

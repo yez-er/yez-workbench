@@ -229,3 +229,133 @@ details summary{cursor:pointer;font-size:13px}
 .main .fit-calendar-day .fit-day-parts{overflow:visible;white-space:normal}
 .main .fit-calendar-day .fit-day-num{text-decoration:none}
 .main .hero.overview-banner>div{min-width:0;overflow-wrap:anywhere}
+
+/* 3.3 */
+.main .duo33,.tiles33,.prefs33{display:grid;gap:var(--space);grid-template-columns:minmax(0,1.56fr) minmax(302px,1fr)}
+.main .duo33>*,.prefs33>*{min-width:0;margin:0;overflow-wrap:anywhere}
+.main .duo33>.stack,.prefs33>.stack{align-content:start;grid-template-columns:minmax(0,1fr)}
+.main button.quiet33,.main .seg33 button:not(.primary),.main .calnav button,.main .wealth-tabs button:not(.active){border:0;background:transparent;box-shadow:none;color:var(--muted);padding:5px 9px}
+.main button.quiet33:hover,.main .seg33 button:hover,.main .calnav button:hover{background:var(--soft);color:var(--ink)}
+.main summary{cursor:pointer}
+.main .duo33 summary,.main .fold33>summary,.prefs33 summary{font-size:.93em;padding:13px 0;color:var(--muted)}
+.main .fold33>summary{color:var(--cat);text-align:center}
+.fold33:not([open])>summary b,.fold33[open]>summary span{display:none}
+.brief33,.life33,.heart33,.deal33,.wrow33{display:grid;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}
+.brief33{grid-template-columns:22px 52px minmax(0,1fr) auto 27px;min-height:64px}
+.brief33 .cat-tag{background:var(--cat-bg);color:var(--cat);min-width:64px;text-align:center;justify-content:center}
+.brief33 small,.life33 small,.heart33 small,.duo33 small,.prefs33 small,.q33 small{color:var(--muted);font-size:.9em}
+.main .duo33 .day{padding:2px;min-height:38px;justify-content:center;align-items:center;background:none;border:1px solid transparent;line-height:1.15}
+.main .duo33 .day.today{font-weight:800;color:var(--cat)}
+.main .duo33 .day.selected{background:var(--cat);color:var(--card);border-radius:18px}
+.main .duo33 .day.selected .eventdot{background:currentColor}
+.main .duo33 .day:hover{border-color:var(--cat)}
+.main .duo33 .day.out{visibility:hidden}
+.tiles33{margin-top:var(--space);grid-template-columns:repeat(3,minmax(0,1fr))}
+.main .tiles33 button.tile33{background:var(--cat-bg);color:var(--cat);border:0;display:grid;gap:18px;border-radius:var(--radius);text-align:left;padding:var(--pad);overflow-wrap:anywhere}
+.tile33 span{font-weight:600}.tile33 svg{width:18px;height:18px;vertical-align:middle}
+.tile33 i,.portion33 b,.profit33 b{float:right}
+.tile33 strong{font-size:1.45em;color:var(--ink)}
+.tile33 small{font-size:1em;color:var(--muted)}
+.seg33{display:flex;flex-wrap:wrap;gap:8px}
+.main .life33{border:0;grid-template-columns:62px minmax(0,1fr) 24px;padding:13px 0}
+.main .life33>div{background:var(--cat-bg);color:var(--cat);border-radius:12px;text-align:center;padding:9px 0;font-size:20px;font-weight:650}
+.life33 small,.prefs33 nav small,.q33 small,.deal33 small{display:block;margin-top:6px;font-weight:400}
+.life33>div small{font-size:12px;color:inherit}
+.main .life33 button.quiet33,.main .heart33 button.quiet33,.wrow33 button.quiet33,.main .ann33 button.quiet33{text-align:left;color:var(--ink);font-size:var(--body);overflow-wrap:anywhere}
+.main .lifegrid .ann33{background:var(--cat-bg);border:0;padding:calc(var(--pad) + 5px)}
+.ann33 strong{font:600 1.65em "Songti SC",serif}
+.main .ann33 button.quiet33{padding:0;margin:34px 0 15px}
+.ann33 p{color:var(--muted)}.ann33>div{margin:42px 0 21px;color:var(--cat);font-size:17px}
+.ann33 em{font:italic 600 4em Georgia,"Songti SC",serif}.ann33 .check{float:right;margin-top:26px}
+.heart33{grid-template-columns:23px minmax(0,1fr) auto;border:0;padding:16px 0}
+.main .heart33 button:first-child{font-size:22px;color:var(--cat);padding:0}
+.main .studio33{align-items:start;grid-template-columns:minmax(0,1.6fr) minmax(318px,1fr)}
+.proj33{padding:10px 0}.proj33+.proj33{border-top:1px solid var(--line);margin-top:10px;padding-top:20px}
+.proj33 .action-chain{border:0;background:var(--soft);padding:14px}
+.proj33 .chain-row{gap:10px;align-items:center}
+.main .launch33{background:var(--cat-bg);border:0;padding:calc(var(--pad) + 4px)}
+.launch33 h2,.launch33 select{margin-bottom:16px}
+.launch33 p{margin:6px 0;color:var(--muted)}
+.launch33 #timer-display{font:500 44px/1.8 Georgia,serif;font-variant-numeric:tabular-nums;color:var(--cat)}
+.profit33 h2{font-size:1.8em;margin:7px 0 20px;color:var(--cat)}
+.profit33 p{margin:11px 0}
+.deal33{grid-template-columns:1fr auto;gap:3px}
+.main .deal33 button{min-height:28px;justify-self:start;padding-left:0}
+.wrow33{grid-template-columns:minmax(0,2.7fr) minmax(0,1fr) .66fr .62fr 34px;min-height:64px;padding-inline:16px}
+.wrow33:first-child{background:var(--cat-bg);border:0;color:var(--cat);border-radius:8px;min-height:42px;font-size:.94em}
+.wrow33>div{display:flex;align-items:center;gap:8px}
+.wrow33 .check{flex-shrink:0}
+.wrow33>span{color:var(--muted)}
+.wrow33 .tag{padding:4px 15px}
+.main .wrow33>div button.quiet33{text-align:left;font-size:var(--body);color:var(--ink);overflow-wrap:anywhere}
+.main .q33{border:0;padding:0;margin:0}
+.main .q33 summary{display:flex;align-items:center;gap:16px;padding:15px 5px;list-style:none;font-size:1.08em;color:var(--ink)}
+.q33 summary::-webkit-details-marker{display:none}
+.q33 summary:before{content:"";width:6px;height:44px;border-radius:5px;background:#dfe8d8;flex-shrink:0}
+.q33:nth-of-type(3n+2) summary:before{background:#f4e3ca}.q33:nth-of-type(3n) summary:before{background:#dce9eb}
+.q33 summary i{margin-left:auto;font:22px Arial;color:var(--muted)}.q33[open] summary i{transform:rotate(90deg)}
+.main .wealth-page>[hidden]{display:none!important}
+.main .wealth-tabs{background:var(--bg);border:0;padding:0;position:static}
+.main .wealth-page .net33{grid-template-columns:1.9fr 1fr 1fr;align-items:center;padding:32px 25% 32px 26px;gap:18px;color:var(--on-dark);min-height:144px}
+.net33 strong{display:block;font-size:clamp(19px,1.65vw,28px);margin-top:16px;overflow-wrap:anywhere}
+.net33>div:first-child strong{font-size:clamp(27px,3vw,48px)}
+.main .assets33>section:last-child{display:flex;flex-direction:column;justify-content:space-between}
+.trend33{display:block;width:100%;margin:12px auto;fill:var(--muted);font-size:13px}
+.portion33{margin:13px 0}.portion33 i{display:block;height:6px;margin-top:14px;border-radius:6px}
+.main .prefs33{grid-template-columns:minmax(210px,.46fr) minmax(0,1fr);align-items:start}
+.prefs33 nav{display:grid;gap:12px}
+.main .prefs33 nav button{background:var(--card);color:var(--ink);padding:var(--pad);border-radius:13px;text-align:left;font-size:var(--body);border:1px solid var(--line)}
+.prefs33 nav small{margin-top:9px}
+.main .prefs33 nav button.chosen{background:#293d34;color:white}
+.prefs33 nav button.chosen small{color:#dce5da}
+#appearance-form h3{margin:32px 0 18px;font-size:1em}
+.themes33{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:14px}
+.themes33 label{--chip:#365646;--sample:#dfe9db}
+.themes33 label:nth-child(2){--chip:#795437;--sample:#ede1d2}
+.themes33 label:nth-child(3){--chip:#395d6b;--sample:#dee9eb}
+#appearance-form label{position:relative;cursor:pointer;display:block;margin:0}
+#appearance-form input{position:absolute;opacity:0;width:1px;height:1px}
+#appearance-form input:focus-visible+span{outline:2px solid var(--cat)}
+.themes33 span{background:var(--sample);color:var(--chip);display:block;border:1px solid transparent;padding:8%;border-radius:12px;font-weight:600}
+.themes33 input:checked+span{border-color:var(--chip)}
+.themes33 i{display:block;background:#fffefa;border-radius:6px;padding:6%;margin-bottom:13%;height:clamp(56px,6vw,98px)}
+.themes33 b{display:block;height:100%;background:linear-gradient(var(--chip) 0 0) left/23% 100% no-repeat,linear-gradient(var(--sample) 0 0) right top/70% 26% no-repeat,linear-gradient(var(--sample) 0 0) 46% bottom/33% 56% no-repeat,linear-gradient(var(--sample) 0 0) right bottom/33% 56% no-repeat}
+.pick33{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;padding:25px 0;border-bottom:1px solid var(--line)}
+.pick33>div{display:flex;gap:6px;width:45%;min-width:200px}
+.pick33 label span{display:block;padding:8px 14px;border-radius:8px;color:var(--muted)}
+.pick33 input:checked+span{background:var(--cat);color:var(--card);font-weight:600}
+#appearance-form>.actions{margin:28px 0 12px;justify-content:space-between}
+#appearance-form button{padding-inline:28px}
+@media(max-width:1000px){
+ .main .duo33,.main .studio33,.main .prefs33{grid-template-columns:minmax(0,1fr)}
+ .main .prefs33 nav{display:flex;gap:8px;flex-wrap:wrap}.main .prefs33 nav button{padding:10px}.prefs33 nav small{display:none}
+ .main .lifegrid>.stack{grid-row:1}.lifegrid>.stack>section:nth-child(2){order:3}
+ .main .wealth-page .net33{padding-right:10%}
+}
+@media(max-width:680px){
+ .main .tiles33{grid-template-columns:1fr;gap:10px}.main .tiles33 button.tile33{gap:9px}
+ .main .wrow33{grid-template-columns:minmax(0,1fr) auto auto 26px;gap:4px;padding:8px 0}
+ .wrow33>div{grid-area:1/1/2/4}.wrow33>button{grid-column:4;grid-row:1}.wrow33:first-child{display:none}
+ .wrow33>span{font-size:12px}.wrow33 .tag{padding:3px 7px}
+ .brief33{grid-template-columns:20px 38px minmax(0,1fr) auto 22px;gap:6px}.brief33 .cat-tag{min-width:0;padding:3px;font-size:11px}
+ .main .wealth-page .net33{grid-template-columns:1fr 1fr;padding:20px}.net33>div:first-child{grid-column:1/-1}
+ .themes33{gap:6px}.themes33 span{font-size:12px;padding:7px}.themes33 i{height:38px}
+ .pick33{padding:14px 0}.main .duo33 .day{min-height:34px}
+ .main .seg33{gap:3px}.main .seg33 button{padding-inline:9px}
+}
+.main .wealth-tabs button{flex:0 1 auto}
+.main .topright button.primary{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.main .topright .subtle{display:none}
+.main .duo33 .eventdots{display:flex;justify-content:center;gap:2px;min-height:4px;margin-top:3px}
+.main .duo33 .eventdot{background:var(--cat)}
+.main .assets33 .portion33{font-size:1.04em}
+.main .cardhead:has(>.seg33){flex-wrap:wrap;gap:10px}
+.main .wealth-page details.card{padding:14px var(--pad);margin:0}
+.main .lifegrid .stack{grid-template-rows:auto 1fr}
+.main .proj33 .chain-row .actions{flex-wrap:wrap}
+.main .wealth-page .net33>div{min-width:0}
+.main .prefs33 nav button{display:block}
+.main .prefs33 nav button:not(.chosen):hover{border-color:var(--cat)}
+.main .brief33 .tag.cat-tag{padding-inline:7px}
+.main .prefs33 #appearance-form label span{cursor:pointer}
+@media(max-width:680px){.main .wealth-tabs button{padding:6px 8px}.main .seg33 button:not(.primary){padding-inline:5px}.main .prefs33 nav button{font-size:13px}}
