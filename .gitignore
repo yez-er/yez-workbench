@@ -6,7 +6,6 @@ logs/
 *.json
 *.jsonl
 *.csv
-*.xlsx
 *.ics
 *.db
 *.sqlite*
@@ -25,3 +24,16 @@ __pycache__/
 .venv/
 vendor/*
 !vendor/README.txt
+*.bundle
+*.bak
+*.xlsx
+*.tsv
+*.xls
+*.pdf
+*.txt
+*.md.bak
+attachments/
+exports/
+credentials*
+client_secret*
+secrets/

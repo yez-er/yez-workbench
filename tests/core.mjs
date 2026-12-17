@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {fresh,unified,occurrence,timeLabel} from '../js/store.js';
+import {calculateProtein, PROTEIN_DEFAULTS} from '../js/fitness-studio.js';
+import {sum} from '../js/wealth.js';
+const s=fresh();
+s.tasks.push({id:'p',category:'media',title:'城市散步',actionId:'b',next:'录旁白',date:'2026-12-18',actionHistory:[{id:'a',text:'写提纲',due:'2026-12-17',completedAt:'2026-12-17T10:00:00Z'}]});
+const list=unified(s);
+assert.equal(list.length,2);
+assert.equal(list.find(x=>!x.done).actionId,'b');
+assert.equal(list.find(x=>x.done).completedAt,'2026-12-17T10:00:00Z');
+assert.equal(occurrence({date:'2024-02-29',repeat:true},'2025-01-01'),'2025-02-28');
+assert.equal(timeLabel({time:'23:30',date:'2026-12-18',endDate:'2026-12-19',endTime:'00:10'}),'23:30–2026-12-19 00:10');
+const r=calculateProtein({config:{...PROTEIN_DEFAULTS,trainTarget:85,proteinPer100:80},food:14,actual:70});
+assert.equal(r.total,70);
+assert.equal(r.remaining,15);
+assert.equal(sum([0.1,0.2],x=>x),0.3);
+console.log('通过 · 行动链、纪念日、跨天时间、蛋白质换算、金额求和');
