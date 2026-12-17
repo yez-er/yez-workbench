@@ -6,7 +6,22 @@ struct Spec: Decodable { let id: String; let title: String; let start: String; l
 struct Manifest: Codable { let identifier: String; let year: Int }
 struct Payload: Decodable { let mode: String; let calendarId: String?; let owner: String?; let events: [Spec]?; let manifest: [String:Manifest]?; let years: [Int]? }
 struct Failure: Error, LocalizedError { let message: String; var errorDescription: String? { message }; init(_ s:String){message=s} }
-func output(_ object: [String:Any]) throws { let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]); FileHandle.standardOutput.write(data) }
+let args = CommandLine.arguments
+let requestURL: URL? = { guard let i=args.firstIndex(of:"--request"), i+1<args.count else{return nil}; return URL(fileURLWithPath:args[i+1]).standardizedFileURL }()
+func validRequest() throws -> URL {
+    let bundle=Bundle.main.bundleURL.deletingLastPathComponent().standardizedFileURL
+    guard let u=requestURL, u.lastPathComponent=="request.json", u.deletingLastPathComponent().lastPathComponent.hasPrefix("req-"), u.deletingLastPathComponent().deletingLastPathComponent().path==bundle.appendingPathComponent("data/calendar-requests").path else {throw Failure("无效本地请求路径")}
+    return u
+}
+func checkRequest() throws {
+    let u=try validRequest()
+    if FileManager.default.fileExists(atPath:u.deletingLastPathComponent().appendingPathComponent("cancel").path){throw Failure("请求已取消")}
+}
+func output(_ object: [String:Any]) throws {
+    let data=try JSONSerialization.data(withJSONObject:object,options:[.sortedKeys])
+    let u=try validRequest()
+    try data.write(to:u.deletingLastPathComponent().appendingPathComponent("response.json"),options:.atomic)
+}
 let store = EKEventStore()
 func permission(_ ask: Bool) throws {
     func allowed() -> Bool {
@@ -29,8 +44,11 @@ func parse(_ value:String, _ all:Bool) throws -> Date {
     throw Failure("无效日程日期：\(value)")
 }
 func main() throws {
-    let p=try JSONDecoder().decode(Payload.self, from:FileHandle.standardInput.readDataToEndOfFile())
-    if p.mode == "list" { _ = NSApplication.shared }
+    try checkRequest()
+    guard let u=requestURL else{throw Failure("缺少本地请求")}
+    let p=try JSONDecoder().decode(Payload.self,from:Data(contentsOf:u))
+    _ = NSApplication.shared
+    if p.mode == "list" { NSApp.activate(ignoringOtherApps:true) }
     try permission(p.mode == "list")
     if p.mode == "list" {
         try output(["calendars":store.calendars(for:.event).filter{$0.allowsContentModifications}.map{["id":$0.calendarIdentifier,"title":$0.title,"source":$0.source.title,"type":String($0.source.sourceType.rawValue)]}]);return
@@ -72,9 +90,10 @@ func main() throws {
     }
     for (id,list) in found where want[id]==nil {for e in list {changes["remove"]!.append(describeExisting(e));removals.append(e)}}
     if p.mode=="apply" {
+        try checkRequest()
         for (e,s,a,b) in saves {e.calendar=cal;e.title=s.title;e.isAllDay=s.allDay;e.timeZone=s.allDay ? nil:TimeZone(identifier:s.zone);e.startDate=a;e.endDate=b;e.notes=s.description;e.url=URL(string:ownerPrefix+s.id);e.alarms=s.remind.map{[EKAlarm(relativeOffset:-Double($0)*86400)]} ?? [];try store.save(e,span:.thisEvent,commit:false)}
         for e in removals {guard identity(e) != nil else{throw Failure("所有权校验失败，停止")};try store.remove(e,span:.thisEvent,commit:false)}
-        try store.commit()
+        try checkRequest();try store.commit()
         for (id,e) in kept {guard let eid=e.eventIdentifier else{throw Failure("同步后未取得事件编号，请重试")};result[id]=Manifest(identifier:eid,year:greg.component(.year,from:e.startDate))}
     }
     let manifest=try JSONSerialization.jsonObject(with:JSONEncoder().encode(result));try output(["changes":changes,"manifest":manifest,"years":years.sorted()])
