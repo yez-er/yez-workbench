@@ -1,0 +1,231 @@
+/* Earth & Nature — shared workspace palette */
+:root[data-theme=nature][data-resolved-mode=light] {
+  --bg:#f7f5ef; --side:#efeee6; --card:#fffefa; --ink:#293d34;
+  --muted:#626c63; --line:#e1e1d6; --dark:#304f42; --soft:#f4f3ec;
+  --input:#fffefa; --shadow:none;
+}
+:root[data-view=home],[data-cat=home]{--cat:#375745;--cat-bg:#dfe9db}
+:root[data-view=todos],[data-cat=todos]{--cat:#805a2d;--cat-bg:#f2e7ce}
+:root[data-view=life],[data-cat=life]{--cat:#8d5140;--cat-bg:#f3e0d6}
+:root[data-view=fitness],[data-cat=fitness]{--cat:#456345;--cat-bg:#e0e9d8}
+:root[data-view=media],[data-cat=media]{--cat:#885629;--cat-bg:#f4e3ca}
+:root[data-view=work],[data-cat=work]{--cat:#395d6b;--cat-bg:#dee9eb}
+:root[data-view=reading],[data-cat=reading]{--cat:#755336;--cat-bg:#ede1d2}
+:root[data-view=finance],[data-cat=finance]{--cat:#335948;--cat-bg:#dfeae1}
+:root[data-view=news],[data-cat=news]{--cat:#455f69;--cat-bg:#e2e8ea}
+:root[data-view=settings],[data-cat=settings]{--cat:#505950;--cat-bg:#eae7df}
+:root[data-density=standard]{--space:17px;--pad:19px}
+:root[data-view]{--radius:15px;--section-accent:var(--cat);--section-tint:var(--cat-bg)}
+html body{font-family:Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.main{padding-top:16px}
+.main .heading{border:0;padding:0;align-items:center}
+.heading>.actions{flex-wrap:wrap}
+.heading>div>.eyebrow,.heading>div>p,.brand-version,.metric:before,.cardhead h2:before,.nav button.active:before{display:none}
+.side .brandmark{padding:0;line-height:1;font:italic bold 28px Georgia,serif;color:#e9ddb5;background:#293d34}
+.side .nav button{font-size:var(--body);min-height:39px}
+.side .nav button.active,.main button.primary,dialog button.primary,.main .filters button.active,.wealth-page .wealth-tabs button.active {
+  background:var(--cat);border-color:var(--cat);color:var(--card);box-shadow:none
+}
+html .side .nav button.active svg,.side .nav button.active .count{color:inherit;background:none}
+.main button.primary:hover,dialog button.primary:hover{filter:brightness(1.12)}
+.main button:not(.check,.day,.module,.fit-mini-day,.fit-calendar-day),dialog button{font-size:max(12px,calc(var(--body) - 1px));padding:8px 13px;border-radius:9px;min-height:34px}
+.main input,.main select,dialog input,dialog select{font-size:var(--body);min-width:0}
+.main .card,dialog{box-shadow:none}
+.main .cardhead{margin-bottom:12px}
+.main .metrics{gap:0;background:var(--cat-bg);border-radius:12px;padding:12px 0;align-items:stretch}
+.main .metrics>.metric{border:none;background:transparent;box-shadow:none;min-height:0;padding:5px 16px;flex-flow:row wrap;align-items:center;gap:4px;border-radius:0;overflow:visible}
+.main .metrics>.metric+.metric{border-left:1px solid var(--card)}
+.main .metrics .number{font-size:clamp(16px,1.45vw,21px);font-weight:650;color:var(--cat)}
+.main .metriclabel{font-size:max(12px,calc(var(--body) - 1px))}
+.main .metrics .metric small:empty{display:none}
+.main .metrics .metric small{font-size:11px;flex-basis:100%;min-height:0}
+.main .metrics .metric details{position:relative}
+.metric summary{color:var(--muted);list-style:none;cursor:pointer}
+.metric details small{position:absolute;top:24px;right:0;z-index:4;display:block;padding:9px;width:160px;border-radius:8px;background:var(--dark);color:var(--on-dark)}
+.main .hero,.wealth-page .wealth-hero{
+ background:radial-gradient(circle at 91% 26%,#e9d6a3 0 9px,transparent 10px),
+ radial-gradient(ellipse 19% 54% at 102% 116%,#b8bd94 99%,transparent 100%),
+ radial-gradient(ellipse 24% 61% at 98% 130%,#839171 99%,transparent 100%),
+ radial-gradient(ellipse 35% 67% at 108% 110%,#60775f 99%,transparent 100%),
+ radial-gradient(ellipse 34% 48% at 88% 131%,#496650 99%,transparent 100%),var(--dark);
+ overflow:hidden;min-height:0;padding:22px 25px;border-radius:15px
+}
+.main .hero:after,.main .hero:before{display:none}
+.main .overview-banner{display:flex;align-items:center;justify-content:flex-start;gap:6%;line-height:1.9;padding-right:23%}
+.overview-banner h2{font:600 25px/1.5 "Songti SC",serif;margin-top:6px}
+.dashboard-grid .day{min-height:43px;padding:3px;background:transparent;border-color:transparent}
+.dashboard-grid .day.today{color:var(--card);background:var(--cat)}
+.dashboard-grid .day.selected:not(.today){outline:1px solid var(--cat)}
+.dashboard-grid .day.today small{color:inherit}
+.dashboard-grid .selecteddate{margin-top:10px}
+.main .module-grid .module{background:var(--cat-bg);border:0;min-height:125px;color:var(--ink)}
+.main .module:hover{outline:1px solid var(--cat)}
+.module .eyebrow,.module .module-description{display:none}
+.module .module-icon{float:left;margin-right:10px;background:transparent;color:var(--cat)}
+.taskrow .tasktitle{font-weight:500}
+.main .taskrow{padding:12px 0}
+.main .taskmeta{gap:6px}
+.main .taskrow .tag.cat-tag{background:var(--cat-bg);color:var(--cat)}
+.main .future-section>.card,.main .studio-grid .stack>.card:last-child{background:color-mix(in srgb,#94ad8a 22%,var(--card))}
+:root[data-view=life] .main .grid2>.card{border-top:0}
+:root[data-view=life] .main .grid2>.card:nth-child(2),.main .journal,.library-grid>section:nth-child(2){background:var(--cat-bg)}
+:root[data-view=work] .main>.card>.taskrow:nth-child(even){background:color-mix(in srgb,var(--cat-bg) 35%,var(--card))}
+:root[data-view=work] .taskrow{padding-inline:10px;border-radius:8px}
+.main .project-list:has(.project-item){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start;gap:16px}
+.main .project-item{border:none;background:var(--cat-bg);border-radius:14px;padding:16px;min-width:0}
+.main .project-item:nth-child(3n+2),.book-line:nth-of-type(odd){background:color-mix(in srgb,#91ae86 16%,var(--card))}
+.main .project-item:nth-child(3n){background:color-mix(in srgb,#88adba 22%,var(--card))}
+.project-item .project-next{background:var(--card);border:0;border-radius:10px;padding:12px}
+.project-item .actions,.project-item .workflow-track{flex-wrap:wrap}
+.library-grid,.studio-grid,.settings-grid{display:grid;gap:var(--space);align-items:start;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr)}
+.studio-grid{grid-template-columns:minmax(0,2fr) minmax(318px,1fr)}
+.settings-grid{grid-template-columns:minmax(180px,1fr) minmax(0,2.5fr)}
+.settings-menu{display:grid;gap:10px;position:sticky;top:12px}
+.settings-menu a{background:var(--card);border-radius:10px;padding:19px;color:var(--ink);text-decoration:none;font-weight:600}
+.settings-menu a:hover,.settings-menu a:focus{background:var(--cat);color:var(--card)}
+.library-grid>*,.studio-grid>*,.book-line>*,.settings-grid>*,.stack>*{min-width:0;overflow-wrap:anywhere}
+.library-grid>section button{display:block;margin-top:10px;text-align:left;width:100%}
+.feeditem{padding:20px 0}
+.feeditem a{font-weight:600;font-size:16px;color:var(--ink)}
+.book-line{display:grid;grid-template-columns:minmax(90px,26%) 1fr;gap:22px;background:var(--soft);padding:19px;border-radius:13px;align-items:center;margin-top:14px}
+.book-line .book-cover{height:auto;aspect-ratio: .72;margin:0;border-radius:5px;background:#735539;color:white}
+.book-line:nth-of-type(odd) .book-cover{background:#47644b}
+.book-line .cover-fallback{border-left:7px double #ffffff42;text-align:center;padding:10px;justify-content:space-around;overflow:hidden;background:none}
+.book-line .cover-fallback:before{content:none}
+.book-line .cover-fallback strong,.book-line .cover-fallback small{color:white;font-size:13px}
+.book-line .cover-fallback .eyebrow{display:none}
+.book-line .cover-fallback:after{content:"";order:1;width:42%;aspect-ratio:1;border-radius:50%;align-self:center;background:repeating-radial-gradient(circle,#fff8 0 1px,transparent 1px 5px)}
+.book-line .cover-fallback small{order:2;font-size:11px}
+.book-line h3{font:600 20px/1.5 "Songti SC",serif}
+.book-count{display:flex;justify-content:space-between;margin-top:12px}
+.book-line .progress{height:6px;margin:8px 0 16px;background:var(--card)}
+.book-line details,.queue{margin-top:10px}
+details summary{cursor:pointer;font-size:13px}
+.queue{padding:12px 0;border-bottom:1px solid var(--line)}
+.queue .book-line{display:block}
+.queue .book-cover{display:none}
+.main .journal-open{display:block;width:100%;text-align:left;border:none;background:none;color:var(--ink);padding:6px 0!important}
+.quote{display:block;font:48px/1 Georgia,serif;height:36px;margin-top:14px;color:var(--cat)}
+.journal-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9}
+.journal-open .journal-text{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;font:600 16px/2 "Songti SC",serif}
+.journal-open small{display:block;margin-top:20px}
+.journal-entry{padding:16px 0;border-top:1px solid var(--line)}
+.journal select{width:100%}
+.main .fitness-focus>div{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+.main .fitness-focus h2,.main .fitness-focus p,.main .fitness-focus .eyebrow{margin:0}
+.main .fitness-focus .eyebrow{letter-spacing:0;font-size:13px}
+.fitness-focus .en-label,.studio-grid .eyebrow{display:none}
+.studio-grid .card{border-top:0}
+.fit-history .cardhead{margin-bottom:4px}
+.fit-help{color:var(--muted)}
+.fit-help summary{font-size:12px}
+.fit-toolbar{gap:6px;padding:8px 0;align-items:center}
+.fit-toolbar .fit-filter{flex:0 1 auto;min-width:0;font-size:0;gap:0}
+.fit-toolbar .fit-filter>*{font-size:13px;padding:6px}
+.fit-mode button{min-width:38px}
+.fit-mode,.fit-period,.fit-period .actions{gap:3px}
+.fit-period{margin:0 0 9px;padding:6px 0;border:none}
+.fit-period button,.fit-mode button,.protein-modes button{padding:6px 8px!important}
+.main .metrics.fit-stats{padding:6px 0;margin-bottom:8px}
+.main .fit-stats .metric{padding:4px 10px}
+.main .fit-stats .number{font-size:16px}
+.fit-calendar .fit-calendar-day{min-height:61px;background:var(--soft);border:0;padding:6px;gap:3px;border-radius:8px;color:var(--ink)}
+.fit-calendar .fit-calendar-day.has-training{background:color-mix(in srgb,var(--cat-bg) 50%,var(--card))}
+.fit-calendar .fit-calendar-day.is-selected{outline:1px solid var(--cat)}
+.fit-calendar .is-today .fit-day-num{background:var(--cat);color:var(--card);padding:1px 6px;border-radius:9px}
+.part-chip{background:#dce8d7;color:#38553b;border-radius:6px;padding:2px 7px;display:inline-block;font-size:12px;margin-bottom:2px;overflow-wrap:anywhere;max-width:100%}
+.part-chip[data-part=肩],.part-chip[data-part=有氧]{background:#d9e8ed;color:#325668}
+.part-chip[data-part=胸]{background:#f2dacf;color:#853d2b}
+.part-chip[data-part=腿],.part-chip[data-part=预约]{background:#f5e3c4;color:#81531e}
+.part-chip[data-part=臀],.part-chip[data-part=核心]{background:#e7dcea;color:#654171}
+.part-chip[data-part=手臂]{background:#eadfcf;color:#755336}
+.studio-grid .fit-year-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,226px),1fr))}
+.main .protein-card{background:color-mix(in srgb,#ceaa77 25%,var(--card));padding:18px}
+.protein-card .protein-modes,.food-label,.dose,.main .recent-row{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.protein-card .protein-modes{margin:12px 0}
+.food-label{font-size:13px;font-weight:500;margin:8px 0}
+.food-label input[type=number]{width:79px;text-align:right;font-weight:600;padding:5px}
+.food-label input[type=date]{width:auto;padding:5px}
+.main #protein-slider{display:block;appearance:none;-webkit-appearance:none;width:100%;height:30px;cursor:pointer;padding:0;margin:0;border:0;touch-action:pan-y;background:linear-gradient(to right,#a17244 0 var(--fill),var(--card) var(--fill) 100%) center/100% 7px no-repeat}
+#protein-slider::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:19px;height:19px;border-radius:50%;background:#fffaf1;border:3px solid #925c32;box-shadow:0 1px 3px #57341e40}
+#protein-slider::-moz-range-thumb{width:15px;height:15px;background:#fffaf1;border:3px solid #925c32;border-radius:50%}
+.dose strong{font-size:26px;color:#805531}
+:root[data-resolved-mode=dark] .dose strong{color:#f0cea8}
+.protein-gap,.dose-info{font-size:13px;color:var(--muted);margin:5px 0 9px}
+.dose-info{text-align:right}
+.protein-card .protein-actual-total{font-size:13px;padding:8px 0;margin:0;background:none}
+.protein-save .primary,.main .recent-row{width:100%}
+.protein-save small{font-size:12px;color:var(--muted)}
+.main .recent-row{background:transparent;border:none}
+@media(min-width:931px){
+ .shell{grid-template-columns:204px minmax(0,1fr)}
+ .shell.folded{grid-template-columns:74px minmax(0,1fr)}
+ .folded .brand>div,.folded .sidefoot,.folded .navlabel,.folded .nav button span{display:none}
+ .folded .brand,.folded .nav button{justify-content:center;padding-inline:0}
+ .main .dashboard-grid,.main .todo-columns{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+}
+@media(max-width:1140px){
+ .studio-grid,.library-grid{grid-template-columns:1fr}
+ .studio-grid>.stack{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+ .main .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:930px){
+ .settings-grid{grid-template-columns:1fr}
+ .settings-menu{position:static;display:flex;flex-wrap:wrap}
+ .settings-menu a{padding:10px}
+ .main .hero{padding:15px;gap:6px;flex-wrap:wrap}
+ .main .fitness-focus>div{gap:8px}
+}
+@media(max-width:650px){
+ .main{padding:12px}
+ .main .metrics>.metric{padding:7px 9px}
+ .main .metrics .metric:nth-child(odd){border-left:none}
+ .main .metrics .number{font-size:16px}
+ .main .hero{background:var(--dark)}
+ .main .heading{flex-wrap:wrap}
+ .book-line{gap:12px;padding:10px;grid-template-columns:77px minmax(0,1fr)}
+ .book-line .cover-fallback{padding:4px;gap:3px}
+ .book-line .cover-fallback strong{font-size:11px}
+ .main .fit-history{padding:10px}
+ .fit-calendar{gap:3px}
+ .fit-calendar .fit-calendar-day{padding:4px 2px}
+ .part-chip{padding:2px 3px;font-size:11px}
+ .fit-period h3{font-size:13px}
+ .main .fit-mode{flex-basis:100%}
+ .main .fit-filter>*{max-width:145px}
+ .main .fit-mode button{flex:1}
+ .main input,.main select,dialog input,dialog textarea{font-size:16px}
+}
+#protein-result{min-height:0}
+.main .fit-stats .metric{gap:3px}
+.main .fit-stats summary{font-size:11px}
+.main .fit-stats .metric details small{right:-8px;background:var(--dark);color:var(--on-dark)}
+.journal{cursor:pointer}
+.journal select{cursor:auto}
+:root[data-view=media] .main>.stack{display:flex;flex-direction:column}
+#side-workflow{order:-1}
+#side-workflow>.card:not(:first-child):not(:has(.project-item)){padding-block:10px}
+#side-workflow>.card:not(:first-child) .empty{padding:5px}
+:root[data-view=todos] .main{display:flex;flex-direction:column}
+:root[data-view=todos] .main>.stack{display:contents}
+:root[data-view=todos] .main>.stack>.metrics{order:-1}
+:root[data-view=todos] .main>.topbar,:root[data-view=todos] .main>.heading{order:-2}
+:root[data-view=todos] .main>.stack>*{margin-bottom:var(--space)}
+@media(max-width:650px){
+  .main .metrics.fit-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .main .fit-stats .metric:nth-child(odd) details small{left:-84px}
+  .main .protein-card{padding:14px}
+}
+.module-feature{display:block;clear:both;font:600 18px/1.5 "Songti SC",serif;margin-top:15px;overflow-wrap:anywhere}
+.main .module-grid .module{display:block}
+.main .module-grid .module .module-title{font-size:14px;color:var(--cat)}
+.main .module-grid .module .module-icon{width:22px;height:22px;padding:0}
+.main .module-grid .module .modulebottom{margin-top:12px}
+.main .fitness-focus .eyebrow.bilingual{display:block!important}
+.main .fitness-focus .eyebrow .en-label{display:none}
+.main .fitness-focus .eyebrow{color:var(--dark-muted)}
+.main .fit-stats .metric .number{font-size:16px}
+.main .fit-stats .metric .metriclabel{font-size:12px}
+.main .fit-calendar-day .fit-day-parts{overflow:visible;white-space:normal}
+.main .fit-calendar-day .fit-day-num{text-decoration:none}
+.main .hero.overview-banner>div{min-width:0;overflow-wrap:anywhere}

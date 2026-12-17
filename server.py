@@ -7,6 +7,7 @@ from pathlib import Path
 from datetime import datetime, date, timedelta
 import ipaddress, socket, sys, os, webbrowser, threading, json, secrets, hmac, base64, subprocess, re
 import calendar_sync as cal
+import google_calendar
 import finance_lock as finlock
 ROOT=Path(__file__).resolve().parent
 DATA=ROOT/'data'; BACKUPS=ROOT/'backups'; PORT=int(os.environ.get('YEZ_PORT','8765'))
@@ -193,6 +194,24 @@ class Handler(SimpleHTTPRequestHandler):
                 if self.path=='/api/finance-lock/configure':self.json(finlock.configure(obj.get('password'),obj.get('old',''),obj.get('allowLan'),ip,local));return
                 self.json({'error':'未知操作'},404);return
             except (ValueError,KeyError,TypeError,OSError) as e:self.json({'error':str(e)},400);return
+        if self.path == '/api/calendar/google-import':
+            if not ipaddress.ip_address(self.client_address[0]).is_loopback:
+                self.json({'error': '请在运行工作台的 Mac 本机导入。'}, 403)
+                return
+            try:
+                size = int(self.headers.get('Content-Length', 0))
+                if not 0 < size <= LIMIT:
+                    raise ValueError('请求大小无效')
+                incoming = json.loads(self.rfile.read(size))
+                with LOCK:
+                    saved = snapshot()['state']
+                if saved is None or saved != incoming.get('state'):
+                    self.json({'error': '请等待工作台显示已同步后再导入。'}, 409)
+                    return
+                self.json(google_calendar.apply(saved))
+            except (ValueError, KeyError, TypeError, RuntimeError, OSError) as exc:
+                self.json({'error': str(exc)}, 400)
+            return
         if self.path.startswith('/api/calendar/'):
             try:
                 mode=self.path.rsplit('/',1)[-1]

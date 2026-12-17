@@ -60,7 +60,7 @@ def events(s,now=None,repeat_from=None):
         remind=int(r.get('remind',s.get('settings',{}).get('remind',1)) or 0)
         if not 0<=remind<=365:raise ValueError('提醒天数超出范围：'+title)
         label=title
-        out.append(dict(id=identity,title=('✓ '+label) if done else label,start=start_iso,end=end_iso,allDay=not bool(start_time),zone=str(zone),remind=None if done else remind,done=bool(done),description='来源：yez的工作台'))
+        out.append(dict(id=identity,category=cat or 'other',title=('✓ '+label) if done else label,start=start_iso,end=end_iso,allDay=not bool(start_time),zone=str(zone),remind=None if done else remind,done=bool(done),description='来源：yez的工作台'))
     for t in s['tasks']:
         cat=t.get('category','');title=str(t.get('title','待办'));key='task:'+t['id']
         if cat=='media':
@@ -106,31 +106,34 @@ def ics(s):
         lines+=['END:VEVENT']
     return '\r\n'.join(fold(x) for x in lines+['END:VCALENDAR'])+'\r\n'
 
-def helper(payload):
+def helper(payload, colored=False):
     """Send a private on-disk request to an independently running GUI-session app.
     A resident app claims each request once. A timed-out/uncertain write is never replayed.
     """
-    if sys.platform!='darwin' or not HELPER.is_file():raise RuntimeError('请在主 Mac 运行 calendar_setup.py 安装并授权 V2.0 日历助手')
-    REQUESTS.mkdir(mode=0o700,parents=True,exist_ok=True);os.chmod(REQUESTS,0o700)
-    with (REQUESTS/'lock').open('a') as lock:
+    app = ROOT/'calendar-agent-v32.app' if colored else APP
+    executable = app/'Contents/MacOS/CalendarHelper'
+    requests = DATA/'calendar-requests-v32' if colored else REQUESTS
+    if sys.platform!='darwin' or not executable.is_file():raise RuntimeError('请在主 Mac 运行 calendar_setup.py 安装并授权 日历助手')
+    requests.mkdir(mode=0o700,parents=True,exist_ok=True);os.chmod(requests,0o700)
+    with (requests/'lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
-        for old in REQUESTS.glob('req-*'):
+        for old in requests.glob('req-*'):
             if not old.is_dir():continue
             if (old/'response.json').is_file():shutil.rmtree(old)
             else:raise RuntimeError('上次日历助手未确认完成；为防止重复写入，暂停新请求。请按 README 核对日历并归档未完成请求。')
-        folder=Path(tempfile.mkdtemp(prefix='req-',dir=REQUESTS))
+        folder=Path(tempfile.mkdtemp(prefix='req-',dir=requests))
         request=folder/'request.json';response=folder/'response.json'
         write(request,{**payload,'protocol':2})
         try:
             # No -n, -W, or direct executable: reuse the authorized GUI app in this login session.
             cmd=['/usr/bin/open']
             if payload.get('mode')!='list':cmd.append('-g')
-            cmd+=['-a',str(APP)]
+            cmd+=['-a',str(app)]
             try:
                 proc=subprocess.run(cmd,text=True,capture_output=True,timeout=15)
             except subprocess.TimeoutExpired as exc:
                 (folder/'cancel').touch(mode=0o600)
-                raise RuntimeError('无法启动日历助手（超时）；请在 Finder 双击 calendar-agent-v2.app 并按 README 检查。') from exc
+                raise RuntimeError('无法启动日历助手（超时）；请在 Finder 双击 日历助手应用 并按 README 检查。') from exc
             if proc.returncode:
                 (folder/'cancel').touch(mode=0o600)
                 raise RuntimeError('无法打开独立日历助手：'+proc.stderr[-500:])
@@ -149,9 +152,16 @@ def helper(payload):
 
 def status():
     cfg=read(CFG,{}); log=read(LOG,{})
-    return {'enabled':bool(cfg.get('enabled') and (cfg.get('agentReady') and cfg.get('agentProtocol')==2) and not cfg.get('autoPending') and log.get('lastSuccess')),'configured':bool(cfg.get('calendarId') and (cfg.get('agentReady') and cfg.get('agentProtocol')==2)),'lastSuccess':log.get('lastSuccess'),'lastAttempt':log.get('lastAttempt'),'error':log.get('error'),'history':log.get('history',[]),'message':'已绑定 V2.0 独立日历助手；首次手动同步成功后启用自动同步' if cfg.get('calendarId') and (cfg.get('agentReady') and cfg.get('agentProtocol')==2) else '请在主 Mac 运行 calendar_setup.py 授权 V2.0 日历助手；原绑定保留。'}
+    return {'colorMode':bool(cfg.get('categoryCalendars')),'enabled':bool(cfg.get('enabled') and (cfg.get('agentReady') and cfg.get('agentProtocol')==2) and not cfg.get('autoPending') and log.get('lastSuccess')),'configured':bool(cfg.get('calendarId') and (cfg.get('agentReady') and cfg.get('agentProtocol')==2)),'lastSuccess':log.get('lastSuccess'),'lastAttempt':log.get('lastAttempt'),'error':log.get('error'),'history':log.get('history',[]),'message':('已连接分色助手，首次手动同步后启用自动同步' if cfg.get('categoryCalendars') else '已绑定独立日历助手，首次手动同步成功后启用自动同步') if cfg.get('calendarId') and (cfg.get('agentReady') and cfg.get('agentProtocol')==2) else '请在主 Mac 运行 calendar_setup.py 授权 V2.0 日历助手；原绑定保留。'}
 
 def sync(state,mode,revision=None,allow_empty=False):
+    with (DATA/'calendar-transition.lock').open('a') as transition:
+        fcntl.flock(transition,fcntl.LOCK_EX)
+        if mode=='apply' and not allow_empty and read(CFG,{}).get('autoPending'):
+            raise RuntimeError('请先在工作台手动同步一次。')
+        return sync_locked(state,mode,revision,allow_empty)
+
+def sync_locked(state,mode,revision=None,allow_empty=False):
     with LOCK:
         cfg=read(CFG,{});log=read(LOG,{})
         if not cfg.get('calendarId') or not cfg.get('owner') or not (cfg.get('agentReady') and cfg.get('agentProtocol')==2):raise RuntimeError('未绑定独立日历，请先运行 calendar_setup.py')
@@ -161,7 +171,10 @@ def sync(state,mode,revision=None,allow_empty=False):
         try:
             desired=events(state,repeat_from=cfg.get('repeatFromYear'))
             if mode=='apply' and not desired and log.get('manifest') and not allow_empty:raise RuntimeError('待同步事项为空。自动同步不清空专属日历；请在本机预览并手动确认同步。')
-            r=helper({'mode':mode,'calendarId':cfg['calendarId'],'owner':cfg['owner'],'events':desired,'manifest':log.get('manifest',{}),'years':log.get('years',[])})
+            bindings = cfg.get('categoryCalendars')
+            if bindings is not None and (not isinstance(bindings,dict) or set(bindings) != {'life','fitness','media','work','reading','finance'}):
+                raise RuntimeError('分色日历绑定异常，请重新运行分色设置。')
+            r=helper({'categoryCalendars':bindings,'mode':mode,'calendarId':cfg['calendarId'],'owner':cfg['owner'],'events':desired,'manifest':log.get('manifest',{}),'years':log.get('years',[])},colored=bool(bindings))
             if mode=='apply':
                 log.update(lastSuccess=now,lastAttempt=now,error=None,manifest=r['manifest'],years=r['years'],revision=revision)
                 log['history']=([{'time':now,'counts':{k:len(v) for k,v in r['changes'].items()}}]+log.get('history',[]))[:30];write(LOG,log)

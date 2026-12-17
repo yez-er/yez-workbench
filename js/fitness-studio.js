@@ -49,13 +49,13 @@ export function partsMarkup(log){
  return p.parts.length?p.parts.map(x=>tag((p.inferred?'识别：':'')+x,'fitness-part')).join(' '):tag('部位未标注');
 }
 function summaryCards(m){
- return '<div class="metrics fit-stats">'+[['训练天数',m.days+' 天','同一天多条日志只计 1 天'],['训练日志',m.sessions+' 条','按实际日志，不把预约当实训'],['累计时长',fmt(m.minutes/60)+' 小时',m.minutes+' 分钟 · 仅已填写时长'],['覆盖部位',m.parts.filter(([name])=>name!=='未标注').length+' 类','可点日历查看每次练了什么']].map(([label,value,hint])=>'<div class="metric"><div class="metriclabel">'+label+'</div><div class="number">'+value+'</div><small>'+hint+'</small></div>').join('')+'</div>';
+ return '<div class="metrics fit-stats">'+[['天数',m.days+' 天','同一天多条日志只计 1 天'],['日志',m.sessions+' 条','按实际日志，不把预约当实训'],['时长',fmt(m.minutes/60)+' 小时',m.minutes+' 分钟 · 仅已填写时长'],['部位',m.parts.filter(([name])=>name!=='未标注').length+' 类','可点日历查看每次练了什么']].map(([label,value,hint])=>'<div class="metric"><div class="metriclabel">'+label+'</div><div class="number">'+value+'</div><details><summary aria-label="统计规则">ⓘ</summary><small>'+hint+'</small></details></div>').join('')+'</div>';
 }
 function dayButton(d,m,anchor,selected){
  const entries=m.byDay.get(d)||[],parts=[...new Set(entries.flatMap(x=>partsFor(x).parts.length?partsFor(x).parts:['未标注']))];
  const inferred=entries.some(x=>partsFor(x).inferred);
  const label=d+' · '+(entries.length?entries.length+' 条训练日志 · '+parts.join('、')+(inferred?'（含待确认识别）':''):'无训练日志');
- return btn('fit-day','<span class="fit-day-num">'+Number(d.slice(-2))+'</span>'+(entries.length?'<span class="fit-day-parts">'+parts.map(esc).join(' / ')+'</span><small>'+entries.length+' 条'+(inferred?' · 识别':'')+'</small>':'<span class="fit-day-empty">—</span>'),d,'fit-calendar-day '+(entries.length?'has-training ':'')+(d===today()?'is-today ':'')+(d===selected?'is-selected ':'')+(d.slice(0,7)!==anchor.slice(0,7)?'outside':''),'aria-label="'+esc(label)+'" aria-pressed="'+(d===selected)+'"');
+ return btn('fit-day','<span class="fit-day-num">'+Number(d.slice(-2))+'</span>'+(entries.length?'<span class="fit-day-parts">'+parts.map(part=>'<span class="part-chip" data-part="'+esc(part)+'">'+esc(part)+'</span>').join(' ')+'</span><small>'+entries.length+' 条'+(inferred?' · 识别':'')+'</small>':m.planned?.has(d)?'<span class="part-chip" data-part="预约">预约</span>':''),d,'fit-calendar-day '+(entries.length?'has-training ':'')+(d===today()?'is-today ':'')+(d===selected?'is-selected ':'')+(d.slice(0,7)!==anchor.slice(0,7)?'outside':''),'aria-label="'+esc(label)+'" aria-pressed="'+(d===selected)+'"');
 }
 function monthGrid(m,anchor,selected,mini=false){
  const first=anchor.slice(0,7)+'-01',start=weekStart(first),bounds=periodBounds('month',anchor);
@@ -80,8 +80,9 @@ function yearView(m,anchor,selected){
   return '<section class="fit-month-card"><div class="cardhead">'+btn('fit-month',(i+1)+' 月',ym+'-01','fit-month-link')+'<span class="muted">'+ds.length+' 天</span></div>'+monthGrid(m,ym+'-01',selected,true)+'<p class="hint">'+(pts.length?pts.map(esc).join(' / '):'—')+'</p></section>';
  }).join('')+'</div>';
 }
-export function renderHistory(logs,ui){
+export function renderHistory(logs,ui,appointments=[]){
  const m=historyModel(logs,ui.mode,ui.anchor,ui.part);
+ m.planned=new Set(appointments.filter(t=>!t.done&&t.due).map(t=>t.due));
  const allParts=[...new Set([...BODY_PARTS,...logs.flatMap(x=>partsFor(x).parts),'未标注'])];
  const nav='<div class="fit-toolbar"><div class="filters fit-mode" aria-label="训练历史视图">'+[['week','周'],['month','月'],['year','年'],['all','全部']].map(([v,n])=>btn('fit-mode',n,v,ui.mode===v?'active':'','aria-pressed="'+(ui.mode===v)+'"')).join('')+'</div><label class="field fit-filter">部位<select id="fit-part">'+[['all','全部部位'],...allParts.map(x=>[x,x])].map(([v,n])=>'<option value="'+esc(v)+'" '+(ui.part===v?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label><label class="field fit-filter">定位日期<input type="date" id="fit-anchor" value="'+esc(ui.anchor)+'"></label></div>';
  const range='<div class="fit-period"><div class="actions">'+(ui.mode!=='all'?btn('fit-prev','‹ 上一'+({week:'周',month:'月',year:'年'})[ui.mode])+btn('fit-next','下一'+({week:'周',month:'月',year:'年'})[ui.mode]+' ›'):'')+'</div><h3>'+esc(m.label)+'</h3>'+btn('fit-now','回到本期','','small')+'</div>';
@@ -93,7 +94,7 @@ export function renderHistory(logs,ui){
  const parts=m.parts.length?'<div class="fit-part-summary"><span class="muted">部位训练天数</span>'+m.parts.map(([name,n])=>tag(name+' '+n+' 天','fitness-part')).join(' ')+'</div>':'';
  const details=renderDay(logs,ui.day,ui.part);
  const issues=m.invalid?'<details><summary>'+m.invalid+' 条旧日志日期需修正（不计入统计）</summary>'+logs.filter(x=>!validDate(x.date)).map(x=>'<div class="fit-day-entry"><span>'+esc(x.title||'未命名')+' · '+esc(x.date||'无日期')+'</span>'+btn('edit-fitness-log','修正日期',x.id,'small')+'</div>').join('')+'</details>':'';
- return '<section class="card fit-history" id="fit-history"><div class="cardhead"><div><div class="eyebrow">TRAINING HISTORY</div><h2>训练历史总览</h2></div>'+tag('累计 '+historyModel(logs,'all',ui.anchor).days+' 个训练日','green')+'</div><p class="hint">按训练日期统计全部历史，不受页面顶部“年度视图”限制。未记录不等于没训练；点选日期查看部位与日志。</p>'+nav+range+summaryCards(m)+calendar+parts+details+issues+'<p class="hint">多部位可同时计入，部位天数不能相加当作总训练天数。旧文稿中识别出的部位带“识别”字样，请编辑日志确认。</p></section>';
+ return '<section class="card fit-history" id="fit-history"><div class="cardhead"><div><div class="eyebrow">TRAINING HISTORY</div><h2>训练历史总览</h2></div>'+tag('累计 '+historyModel(logs,'all',ui.anchor).days+' 个训练日','green')+'</div><details class="fit-help"><summary>统计说明</summary><p class="hint">按训练日期统计全部历史，不受页面顶部“年度视图”限制。未记录不等于没训练；点选日期查看部位与日志。</p></details>'+nav+range+summaryCards(m)+calendar+parts+details+issues+'<p class="hint">多部位可同时计入，部位天数不能相加当作总训练天数。旧文稿中识别出的部位带“识别”字样，请编辑日志确认。</p></section>';
 }
 export function renderDay(logs,date,part='all'){
  if(!validDate(date))return '';
@@ -145,10 +146,34 @@ export function proteinDays(notes){
 export function renderProteinResult(draft){
  let m;
  try{m=calculateProtein(draft)}catch(e){return '<p class="notice">'+esc(e.message)+'</p>'}
- const foodPct=Math.min(100,m.food/m.target*100),actualPct=Math.min(100-foodPct,m.actualProtein/m.target*100);
- return '<div class="protein-meter" role="img" aria-label="食物 '+fmt(m.food)+'g，实际补充 '+fmt(m.actualProtein)+'g，目标 '+fmt(m.target)+'g"><i style="width:'+foodPct+'%"></i><b style="width:'+actualPct+'%"></b></div><div class="protein-legend"><span>食物 '+fmt(m.food)+'g</span><span>实际粉补充 '+fmt(m.actualProtein)+'g</span><span>未达目标 '+fmt(m.remaining)+'g</span></div><div class="protein-results">'+[['食物以外的目标差额',fmt(m.gap)+' g'],['若用蛋白粉补足',fmt(m.powder)+' g'],[fmt(m.cfg.scoop)+'g / 勺换算',fmt(m.scoops,2)+' 勺'],['对应蛋白粉热量',fmt(m.kcal,0)+' kcal']].map(([label,value])=>'<div><small>'+label+'</small><strong>'+value+'</strong></div>').join('')+'</div><div class="protein-actual-total"><span>当日已摄入蛋白质合计</span><strong>'+fmt(m.total)+' / '+fmt(m.target)+' g</strong></div><p class="hint">“若用蛋白粉补足”为换算结果，不会自动当作已经喝下。实际合计 = 食物蛋白质 + 你填写的实际粉量 × 蛋白质含量。</p>';
+ return `<div class="protein-gap">饮食还差 ${fmt(m.gap)} g 蛋白质</div>
+  <div class="dose">补足需蛋白粉 <strong>${fmt(m.powder)} g</strong></div>
+  <div class="dose-info">约 ${fmt(m.scoops,2)} 勺　·　${fmt(m.kcal,0)} kcal</div>
+  <div class="protein-actual-total">实际摄入 ${fmt(m.total)} / ${fmt(m.target)} g　还差 ${fmt(m.remaining)} g</div>`;
 }
 export function renderProtein(draft,notes){
- const config=validateProteinConfig(draft.config),m={target:config[draft.dayType==='rest'?'restTarget':'trainTarget'],calorieTarget:config[draft.dayType==='rest'?'restKcal':'trainKcal'],food:Math.max(0,Number(draft.food)||0)},recent=proteinDays(notes).slice(0,7);
- return '<section class="card protein-card" id="protein-card"><div class="cardhead"><div><div class="eyebrow">DAILY PROTEIN</div><h2>每日蛋白质与蛋白粉计算器</h2></div>'+btn('protein-config','目标 / 营养标签','','small')+'</div><div class="protein-top"><label class="field">记录日期<input type="date" id="protein-date" value="'+esc(draft.date)+'" max="'+today()+'"></label><div class="filters protein-modes">'+[['train','训练日'],['rest','非训练日']].map(([v,n])=>btn('protein-mode',n,v,draft.dayType===v?'active':'','aria-pressed="'+(draft.dayType===v)+'"')).join('')+'</div><div class="protein-targets"><div><small>蛋白质目标</small><strong>'+fmt(m.target)+' g</strong></div><div><small>热量目标（仅展示）</small><strong>'+(m.calorieTarget==null?'未设置':fmt(m.calorieTarget,0)+' kcal')+'</strong></div></div></div><div class="protein-status '+(draft.config.verified?'verified':'unverified')+'">'+(draft.config.verified?'使用你已确认的营养标签参数':'参考参数待核对：每 100g 粉约 83.3g 蛋白质、412kcal，每勺 30g；由截图结果推算，不是已核实标签。')+'</div><div class="fields"><label class="field">今天三餐 / 其他食物中的蛋白质（g）<input id="protein-food" type="number" value="'+esc(draft.food)+'" min="0" max="1000" step="0.1" inputmode="decimal"></label><label class="field">今天实际喝下的蛋白粉重量（g）<input id="protein-actual" type="number" value="'+esc(draft.actual)+'" min="0" max="1000" step="0.1" inputmode="decimal"></label></div><label class="field protein-slider-label" for="protein-slider">快速调整食物蛋白质 · 0–200g<input id="protein-slider" type="range" min="0" max="200" step="1" value="'+Math.min(200,m.food)+'"></label><div id="protein-result" aria-live="polite">'+renderProteinResult(draft)+'</div><label class="field">饮食备注（可选）<input type="text" id="protein-note" value="'+esc(draft.note||'')+'" maxlength="500" placeholder="例如：鸡蛋、牛奶、午餐"></label><div class="actions protein-save">'+btn('protein-save',draft.loaded?'保存该日更新':'保存当日记录','','primary')+btn('protein-reload','撤回未保存修改','','small')+btn('protein-use-current','采用当前默认参数','','small')+(draft.loaded?btn('protein-delete','删除该日记录','','small danger'):'')+'<span id="protein-draft-status" class="hint">'+(draft.loaded?'已载入保存记录（保留当时的目标与标签参数）':'尚未保存 · 输入即时计算')+'</span></div><details class="protein-history"><summary>每日蛋白质记录（共 '+proteinDays(notes).length+' 天）</summary>'+recent.map(d=>'<div class="protein-history-row"><div><strong>'+esc(d.date)+'</strong><small>'+ (d.dayType==='rest'?'非训练日':'训练日')+' · 已摄入 '+fmt(d.math.total)+'g / 目标 '+fmt(d.math.target)+'g · 实际粉量 '+fmt(d.actual)+'g</small></div>'+btn('protein-load','查看 / 编辑',d.date,'small')+'</div>').join('')+(proteinDays(notes).length>7?'<p class="hint">这里显示最近 7 条；可用上方日期框读取任意历史日期，所有已保存记录均保留并参与同步、备份和导出。</p>':'')+'</details><p class="hint">目标沿用截图，可自行修改。这里只按你设置的目标和产品参数做计算，不根据体重或健康状况推荐摄入量。</p></section>';
+ const cfg=validateProteinConfig(draft.config);
+ const train=draft.dayType==='train';
+ const target=train?cfg.trainTarget:cfg.restTarget;
+ const calories=train?cfg.trainKcal:cfg.restKcal;
+ const food=Math.max(0,Number(draft.food)||0);
+ const max=Math.max(100,target,Math.ceil(food));
+ const history=proteinDays(notes);
+ return `<section class="card protein-card" id="protein-card">
+ <div class="cardhead"><h2>蛋白粉计算器</h2>${btn('protein-config','参数设置','','small')}</div>
+ <div class="filters protein-modes">${[['train','训练日'],['rest','非训练日']].map(([v,n])=>btn('protein-mode',n,v,draft.dayType===v?'active':'','aria-pressed="'+(draft.dayType===v)+'"')).join('')}
+ <small>${calories==null?'':fmt(calories,0)+' kcal'}</small></div>
+ <label class="food-label">饮食蛋白质 <span><input id="protein-food" type="number" min="0" max="1000" step="0.1" value="${esc(draft.food)}"> / ${target} g</span></label>
+ <input aria-label="拖动调整食物蛋白质克数" type="range" id="protein-slider" min="0" max="${max}" step="0.1" value="${food}" style="--fill:${food/max*100}%">
+ <div id="protein-result" aria-live="polite">${renderProteinResult(draft)}</div>
+ <label class="food-label">已喝蛋白粉（g）<input id="protein-actual" type="number" value="${esc(draft.actual)}" min="0" max="1000" step="0.1"></label>
+ ${!cfg.verified?'<p class="hint">用量按示例参数估算，请在参数设置核对营养标签。</p>':''}
+ <label class="food-label">记录日期<input id="protein-date" type="date" value="${esc(draft.date)}" max="${today()}"></label>
+ <div class="actions protein-save">${btn('protein-save',draft.loaded?'保存该日更新':draft.date===today()?'记录今日摄入':'保存该日记录','','primary')}
+ <small id="protein-draft-status">${draft.loaded?'已载入保存记录':'尚未保存'}</small></div>
+ <details class="protein-history"><summary>备注与历史记录 · ${history.length} 天</summary>
+ <label class="field">饮食备注<input id="protein-note" maxlength="500" value="${esc(draft.note||'')}"></label>
+ <div class="actions">${btn('protein-reload','撤回修改','','small')}${btn('protein-use-current','采用默认参数','','small')}${draft.loaded?btn('protein-delete','删除该日记录','','small danger'):''}</div>
+ ${history.slice(0,7).map(d=>`<div class="protein-history-row">${esc(d.date)} · ${fmt(d.math.total)} g ${btn('protein-load','查看',d.date,'small')}</div>`).join('')}
+ <small>更早记录可在上方选择日期查看。补足用量按食物差额计算，实际摄入只计入已喝的粉。</small></details></section>`;
 }
